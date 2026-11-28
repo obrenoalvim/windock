@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-27
+
 ### Changed
 - The widget list in the settings window is grouped by category (time and focus, day to day, system, tools, games), so a widget is easier to find.
+
+### Fixed
+- With two screens, the dock on the second screen came back over a full screen video or game as soon as you clicked on the main screen. Each dock now looks at the top window of its own screen, not only the focused one.
 
 ## [0.7.0] - 2026-11-12
 
