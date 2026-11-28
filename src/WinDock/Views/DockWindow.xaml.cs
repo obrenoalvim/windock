@@ -1133,7 +1133,9 @@ public partial class DockWindow : Window
 
     void CheckFullscreen()
     {
-        var now = IsFullscreen(Native.GetForegroundWindow());
+        var top = Native.GetForegroundWindow();
+        if (!MonitorOf(top, out _)) top = vm.Tracker.Windows.FirstOrDefault(w => !w.Minimized && MonitorOf(w.Handle, out _))?.Handle ?? 0;
+        var now = IsFullscreen(top);
         if (now == fullscreen) return;
         fullscreen = now;
         vm.SetOffScreen(this, fullscreen || concealed);
@@ -1156,14 +1158,20 @@ public partial class DockWindow : Window
         if (Native.ClassOf(window) is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return false;
         Native.GetWindowThreadProcessId(window, out var pid);
         if (pid == Environment.ProcessId) return false;
-        var info = new Native.MonitorInfo { Size = Marshal.SizeOf<Native.MonitorInfo>() };
-        var monitor = Native.MonitorFromWindow(window, 2);
-        if (!Native.GetMonitorInfo(monitor, ref info) || !Native.GetWindowRect(window, out var r)) return false;
-        var screen = TargetScreen().Bounds;
-        var m = info.Monitor;
-        var ours = m.Left == screen.Left && m.Top == screen.Top;
-        if (!ours || r.Left > m.Left || r.Top > m.Top || r.Right < m.Right || r.Bottom < m.Bottom) return false;
+        if (!MonitorOf(window, out var m) || !Native.GetWindowRect(window, out var r)) return false;
+        if (r.Left > m.Left || r.Top > m.Top || r.Right < m.Right || r.Bottom < m.Bottom) return false;
         return !Native.IsZoomed(window) || (r.Left == m.Left && r.Top == m.Top && r.Right == m.Right && r.Bottom == m.Bottom);
+    }
+
+    bool MonitorOf(nint window, out Native.Rect m)
+    {
+        m = default;
+        if (window == 0) return false;
+        var info = new Native.MonitorInfo { Size = Marshal.SizeOf<Native.MonitorInfo>() };
+        if (!Native.GetMonitorInfo(Native.MonitorFromWindow(window, 2), ref info)) return false;
+        m = info.Monitor;
+        var screen = TargetScreen().Bounds;
+        return m.Left == screen.Left && m.Top == screen.Top;
     }
 
     void OnPanelMenu(object sender, MouseButtonEventArgs e)
