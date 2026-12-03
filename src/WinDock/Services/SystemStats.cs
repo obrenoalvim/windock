@@ -68,6 +68,50 @@ public sealed class SelfUsage
     }
 }
 
+// ponytail: sums the 3D engine across processes like Task Manager's GPU column; other engines (video, copy) ignored
+public sealed class GpuMeter
+{
+    const uint FmtDouble = 0x200, MoreData = 0x800007D2;
+    nint query, counter;
+    bool broken;
+
+    [StructLayout(LayoutKind.Sequential)] struct Value { public uint Status; public double Double; }
+    [StructLayout(LayoutKind.Sequential)] struct Item { public nint Name; public Value Value; }
+
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhOpenQuery(string? source, nint user, out nint query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounter(nint query, string path, nint user, out nint counter);
+    [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(nint query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint size, out uint count, nint items);
+
+    /// <summary>GPU load 0–100, or null when the machine exposes no GPU counters.</summary>
+    public double? Sample()
+    {
+        if (broken) return null;
+        if (query == 0 && (PdhOpenQuery(null, 0, out query) != 0 || PdhAddEnglishCounter(query, @"\GPU Engine(*engtype_3D)\Utilization Percentage", 0, out counter) != 0))
+        {
+            broken = true;
+            return null;
+        }
+        if (PdhCollectQueryData(query) != 0) return 0;
+        uint size = 0;
+        if (PdhGetFormattedCounterArray(counter, FmtDouble, ref size, out _, 0) != MoreData) return 0;
+        var buffer = Marshal.AllocHGlobal((int)size);
+        try
+        {
+            if (PdhGetFormattedCounterArray(counter, FmtDouble, ref size, out var count, buffer) != 0) return 0;
+            var step = Marshal.SizeOf<Item>();
+            double sum = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var item = Marshal.PtrToStructure<Item>(buffer + i * step);
+                if (item.Value.Status == 0) sum += item.Value.Double;
+            }
+            return Math.Clamp(sum, 0, 100);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+}
+
 public sealed class SystemStats
 {
     long lastIdle, lastBusy;

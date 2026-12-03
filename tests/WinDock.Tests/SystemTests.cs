@@ -245,4 +245,16 @@ public class SystemTests
         Assert.Equal([Two[0]], DockHost.Targets(true, false, @"\\.\DISPLAY9", Two, Two[0]));
         Assert.Empty(DockHost.Targets(false, true, null, Two, Two[0]));
     }
+    [Fact]
+    public void Gpu_meter_reads_a_percentage_or_reports_no_gpu()
+    {
+        var gpu = new GpuMeter();
+        for (var i = 0; i < 3; i++)
+        {
+            var v = gpu.Sample();
+            if (v is null) return;
+            Assert.InRange(v.Value, 0, 100);
+            Thread.Sleep(200);
+        }
+    }
 }

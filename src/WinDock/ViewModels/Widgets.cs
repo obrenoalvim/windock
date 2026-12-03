@@ -462,17 +462,18 @@ public sealed partial class ProgressWidget(string key, WidgetSpec spec) : Widget
 
 public sealed partial class ActivityWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
 {
-    protected override CompactFace Compact() => new(CpuText, $"RAM {RamText}", Ring: Cpu, Tip: $"CPU {CpuText} · RAM {RamText}");
+    protected override CompactFace Compact() => new(CpuText, $"RAM {RamText}", Ring: Cpu, Tip: $"CPU {CpuText} · RAM {RamText} · GPU {GpuText}");
 
     readonly SystemStats stats = new();
+    readonly GpuMeter gpu = new();
     DateTime last;
 
     public override DateTime Due(DateTime now) => now.AddSeconds(1);
 
     [ObservableProperty] double cpu;
-    [ObservableProperty] double ram;
     [ObservableProperty] string cpuText = "";
     [ObservableProperty] string ramText = "";
+    [ObservableProperty] string gpuText = "";
 
     public override void Tick(DateTime now)
     {
@@ -481,9 +482,9 @@ public sealed partial class ActivityWidget(string key, WidgetSpec spec) : Widget
         var c = stats.Cpu();
         var r = SystemStats.Ram();
         Cpu = c / 100;
-        Ram = r / 100;
         CpuText = $"{c:0}%";
         RamText = $"{r:0}%";
+        GpuText = gpu.Sample() is { } g ? $"{g:0}%" : "—";
     }
 }
 public sealed partial class BatteryWidget : WidgetTile

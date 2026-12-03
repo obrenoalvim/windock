@@ -498,32 +498,18 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition/>
                                 <RowDefinition/>
+                                <RowDefinition/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="22"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="27"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="CPU" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                            <Grid Grid.Column="1" Height="4" Margin="2,0,4,0">
-                                <Border CornerRadius="2" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}, ConverterParameter=track}"/>
-                                <Border CornerRadius="2" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" RenderTransformOrigin="0,0.5">
-                                    <Border.RenderTransform>
-                                        <ScaleTransform ScaleX="{Binding Cpu}"/>
-                                    </Border.RenderTransform>
-                                </Border>
-                            </Grid>
-                            <TextBlock Grid.Column="2" Text="{Binding CpuText}" Style="{StaticResource Caption}" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             <TextBlock Grid.Row="1" Text="RAM" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                            <Grid Grid.Row="1" Grid.Column="1" Height="4" Margin="2,0,4,0">
-                                <Border CornerRadius="2" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}, ConverterParameter=track}"/>
-                                <Border CornerRadius="2" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" RenderTransformOrigin="0,0.5">
-                                    <Border.RenderTransform>
-                                        <ScaleTransform ScaleX="{Binding Ram}"/>
-                                    </Border.RenderTransform>
-                                </Border>
-                            </Grid>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding RamText}" Style="{StaticResource Caption}" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="2" Text="GPU" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding CpuText}" Style="{StaticResource Caption}" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RamText}" Style="{StaticResource Caption}" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuText}" Style="{StaticResource Caption}" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                 </Viewbox>
