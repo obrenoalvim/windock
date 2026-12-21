@@ -506,6 +506,45 @@ public class DockTests
     }
 
     [Fact]
+    public void Launching_app_pulses_until_a_new_window_shows_up()
+    {
+        var tile = new AppTile("k", "App", null, null, AppMatch.Empty());
+        tile.BeginLaunch();
+        Assert.True(tile.IsLaunching);
+        tile.Windows = [new AppWindow(1, "x", null, null, false)];
+        Assert.False(tile.IsLaunching);
+    }
+
+    [Fact]
+    public void Launching_app_keeps_pulsing_when_only_an_existing_window_is_reported()
+    {
+        var tile = new AppTile("k", "App", null, null, AppMatch.Empty());
+        tile.Windows = [new AppWindow(1, "x", null, null, false)];
+        tile.BeginLaunch();
+        tile.Windows = [new AppWindow(1, "x", null, null, false)];
+        Assert.True(tile.IsLaunching);
+        tile.Windows = [new AppWindow(1, "x", null, null, false), new AppWindow(2, "y", null, null, false)];
+        Assert.False(tile.IsLaunching);
+    }
+
+    [Fact]
+    public void Second_click_while_launching_is_ignored_instead_of_opening_again()
+    {
+        var tile = new AppTile("k", "App", null, null, AppMatch.Empty());
+        tile.BeginLaunch();
+        Assert.True(tile.Launch());
+    }
+
+    [Fact]
+    public void Disposing_a_launching_app_ends_the_pulse()
+    {
+        var tile = new AppTile("k", "App", null, null, AppMatch.Empty());
+        tile.BeginLaunch();
+        tile.Dispose();
+        Assert.False(tile.IsLaunching);
+    }
+
+    [Fact]
     public void Battery_glyphs_step_through_the_charge_levels()
     {
         Assert.Equal("\uEBA0", SystemTile.BatteryGlyphFor(0, false));

@@ -248,7 +248,31 @@
         <DataTemplate DataType="{x:Type vm:AppTile}">
             <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}">
                 <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"
-                       Visibility="{Binding HasIcon, Converter={StaticResource Show}}"/>
+                       Visibility="{Binding HasIcon, Converter={StaticResource Show}}">
+                    <Image.Style>
+                        <Style TargetType="Image">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLaunching}" Value="True">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="LaunchPulse">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.45" Duration="0:0:0.6"
+                                                                 AutoReverse="True" RepeatBehavior="Forever">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <SineEase EasingMode="EaseInOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <StopStoryboard BeginStoryboardName="LaunchPulse"/>
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
                 <Border CornerRadius="12" Background="{DynamicResource TileFace}">
                     <Border.Style>
                         <Style TargetType="Border">

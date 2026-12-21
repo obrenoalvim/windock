@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WinDock.Models;
@@ -96,6 +97,12 @@ public sealed partial class AppTile : DockTile, IDisposable
     [NotifyPropertyChangedFor(nameof(HasBadge), nameof(BadgeText))]
     int badge;
 
+    [ObservableProperty]
+    bool isLaunching;
+
+    public static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(10);
+    DispatcherTimer? launchTimer;
+
     public bool IsRunning => Windows.Count > 0;
 
     public bool Matches(AppWindow w) => match.Matches(w);
@@ -104,9 +111,34 @@ public sealed partial class AppTile : DockTile, IDisposable
 
     public bool Launch()
     {
-        if (Pin is not null) return Launcher.Open(Pin);
-        if (AppId is { } id && Launcher.OpenAppId(id)) return true;
-        return Exe is { } exe && Launcher.OpenFile(exe);
+        if (IsLaunching && !IsRunning) return true;
+        var opened = Pin is not null ? Launcher.Open(Pin)
+            : (AppId is { } id && Launcher.OpenAppId(id)) || (Exe is { } exe && Launcher.OpenFile(exe));
+        if (opened && !IsFolder) BeginLaunch();
+        return opened;
+    }
+
+    public void BeginLaunch()
+    {
+        IsLaunching = true;
+        if (launchTimer is null)
+        {
+            launchTimer = new DispatcherTimer { Interval = LaunchTimeout };
+            launchTimer.Tick += (_, _) => EndLaunch();
+        }
+        launchTimer.Stop();
+        launchTimer.Start();
+    }
+
+    public void EndLaunch()
+    {
+        launchTimer?.Stop();
+        IsLaunching = false;
+    }
+
+    partial void OnWindowsChanged(IReadOnlyList<AppWindow>? oldValue, IReadOnlyList<AppWindow> newValue)
+    {
+        if (newValue.Any(w => oldValue is null || oldValue.All(o => o.Handle != w.Handle))) EndLaunch();
     }
 
     public string? RevealPath => Folder?.Path ?? (Pin is not null ? Launcher.RevealTarget(Pin) : Exe);
@@ -137,7 +169,11 @@ public sealed partial class AppTile : DockTile, IDisposable
         return AppMatch.UpdaterFolder(linked, args) is null ? (linked, args) : null;
     }
 
-    public void Dispose() => Folder?.Dispose();
+    public void Dispose()
+    {
+        EndLaunch();
+        Folder?.Dispose();
+    }
 }
 
 public sealed record AppMatch(HashSet<string> Ids, HashSet<string> Exes, List<string> Folders)

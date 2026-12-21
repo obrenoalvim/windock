@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Clicking an app pulses its icon until its window appears, and a second click during that wait no longer opens a second instance.
 - When something fails, WinDock shows a notice once per session pointing to Report a problem in the tray menu, while every failure still goes to the error log.
 
 - Smart mode for the Pomodoro widget. When the focus time ends while you are still typing or using the mouse, the dock does not interrupt: it shows the extra time and waits until you stop for 8 seconds, then starts a break that is 25% of the extra time longer. Pick Classic or Smart on the environment card, where the difference is explained, or by right-click. Classic stays the default. Only the time since your last input is read, never what you type.
