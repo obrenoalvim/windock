@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- When something fails, WinDock shows a notice once per session pointing to Report a problem in the tray menu, while every failure still goes to the error log.
+
 - Smart mode for the Pomodoro widget. When the focus time ends while you are still typing or using the mouse, the dock does not interrupt: it shows the extra time and waits until you stop for 8 seconds, then starts a break that is 25% of the extra time longer. Pick Classic or Smart on the environment card, where the difference is explained, or by right-click. Classic stays the default. Only the time since your last input is read, never what you type.
 
 - Widget options. Right-click a widget and pick Settings to open its options in a window of their own, each with a short explanation. Pomodoro: focus time, short break, long break, rounds until the long break, starting the next focus by itself, and, in Smart mode, how long you must be stopped and the break bonus. Timer: its time. Clock: 24 or 12 hours and seconds. Weather: Celsius or Fahrenheit. Claude: the two usage notices and the alert look. Peripherals: the low battery limit. Values stay in range and each environment keeps its own.

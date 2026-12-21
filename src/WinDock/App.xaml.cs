@@ -27,6 +27,7 @@ public partial class App : System.Windows.Application
     DockViewModel? dock;
     DockHost? docks;
     MainViewModel? main;
+    bool crashNoticed;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -130,6 +131,9 @@ public partial class App : System.Windows.Application
     {
         Log(e.Exception);
         e.Handled = true;
+        if (crashNoticed) return;
+        crashNoticed = true;
+        main?.Notify(Loc.F("crashNotice", Loc.T("reportProblem")));
     }
 
     public static void Log(Exception error)

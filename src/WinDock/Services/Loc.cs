@@ -637,6 +637,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["trayStartup"] = ("Start with Windows", "Iniciar com o Windows"),
         ["trayLanguage"] = ("Language", "Idioma"),
         ["trayExit"] = ("Exit", "Sair"),
+        ["crashNotice"] = ("Something went wrong and was saved to the log. To send it, right-click the WinDock icon near the clock and pick \"{0}\".", "Algo deu errado e ficou salvo no log. Para enviar, clique com o botão direito no ícone do WinDock perto do relógio e escolha \"{0}\"."),
 
         ["pickerTitle"] = ("ADD PROGRAMS", "ADICIONAR PROGRAMAS"),
         ["pickerSub"] = ("Programs, Store apps and installed games.", "Programas, apps da Loja e jogos instalados."),

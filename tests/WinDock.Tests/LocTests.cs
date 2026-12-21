@@ -53,6 +53,23 @@ public class LocTests
     }
 
     [Fact]
+    public void Crash_notice_names_the_report_action_in_both_languages()
+    {
+        try
+        {
+            foreach (var language in new[] { Loc.English, Loc.Portuguese })
+            {
+                Loc.Instance.Set(language);
+                Assert.Contains(Loc.T("reportProblem"), Loc.F("crashNotice", Loc.T("reportProblem")));
+            }
+        }
+        finally
+        {
+            Loc.Instance.Set(Loc.English);
+        }
+    }
+
+    [Fact]
     public void Unknown_key_falls_back_to_the_key_itself()
     {
         Assert.Equal("missing.key", Loc.T("missing.key"));
