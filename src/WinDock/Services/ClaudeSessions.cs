@@ -51,6 +51,8 @@ public sealed class ClaudeSessions
             var root = doc.RootElement;
             if (Text(root, "session_id") is not { Length: > 0 } id || !id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) return;
             var file = Path.Combine(dir, id + ".json");
+            if (Text(root, "notification_type") == "idle_prompt"
+                || Text(root, "message")?.Contains("waiting for your input", StringComparison.OrdinalIgnoreCase) == true) return;
             ClaudeSessionState? state = Text(root, "hook_event_name") switch
             {
                 "UserPromptSubmit" => ClaudeSessionState.Working,

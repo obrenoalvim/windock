@@ -171,7 +171,7 @@ public class WidgetTests
             p.Click(t);
             t = t.AddMinutes(1);
             p.Tick(t);
-            t = t.AddMinutes(PomodoroWidget.ShortBreak);
+            t = t.AddMinutes(5);
             p.Tick(t);
         }
         Assert.Equal(2, p.Today);
@@ -182,6 +182,143 @@ public class WidgetTests
         p.Click(new DateTime(2026, 10, 13, 8, 0, 0));
         p.Tick(new DateTime(2026, 10, 13, 8, 1, 0));
         Assert.Equal(1, p.Today);
+    }
+
+    [Fact]
+    public void Pomodoro_follows_the_durations_and_rounds_set_for_it()
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 50 };
+        spec.Set("shortBreak", 10);
+        spec.Set("longBreak", 30);
+        spec.Set("rounds", 2);
+        spec.Set("auto", 1);
+        var p = new PomodoroWidget("p", spec);
+        var t = new DateTime(2026, 10, 12, 9, 0, 0);
+
+        p.Click(t);
+        p.Tick(t.AddMinutes(49));
+        Assert.Equal(PomodoroPhase.Focus, p.Phase);
+        t = t.AddMinutes(50);
+        p.Tick(t);
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.Equal("10:00", p.Text);
+
+        t = t.AddMinutes(10);
+        p.Tick(t);
+        Assert.Equal(PomodoroPhase.Focus, p.Phase);
+        Assert.Equal("50:00", p.Text);
+
+        t = t.AddMinutes(50);
+        p.Tick(t);
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.Equal("30:00", p.Text);
+    }
+
+    [Fact]
+    public void Widget_options_are_kept_in_range_and_default_ones_leave_no_trace()
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.Pomodoro };
+        Assert.Equal(25, WidgetOptions.Read(spec, WidgetSpec.MinutesKey));
+
+        spec.Set("shortBreak", 999);
+        Assert.Equal(60, WidgetOptions.Read(spec, "shortBreak"));
+        spec.Set("shortBreak", 0);
+        Assert.Equal(1, WidgetOptions.Read(spec, "shortBreak"));
+
+        var again = JsonSerializer.Deserialize<WidgetSpec>(JsonSerializer.Serialize(spec))!;
+        Assert.Equal(1, WidgetOptions.Read(again, "shortBreak"));
+
+        spec.Set("shortBreak", null);
+        Assert.Null(spec.Options);
+        Assert.Equal(5, WidgetOptions.Read(spec, "shortBreak"));
+    }
+
+    [Fact]
+    public void Widget_settings_save_each_edit_and_hide_the_smart_rows_in_classic_mode()
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.Pomodoro };
+        var saved = 0;
+        var settings = new WidgetSettings(spec, () => saved++);
+        Assert.True(WidgetSettings.Has(spec));
+        Assert.False(WidgetSettings.Has(new WidgetSpec { Kind = WidgetSpec.Note }));
+        Assert.Equal(5, settings.Rows.Count);
+
+        var shortBreak = settings.Rows[1];
+        shortBreak.Value = "10";
+        Assert.Equal(1, saved);
+        Assert.Equal(10, WidgetOptions.Read(spec, "shortBreak"));
+
+        shortBreak.Value = "abc";
+        Assert.Equal("10", shortBreak.Value);
+        Assert.Equal(1, saved);
+        shortBreak.Value = "999";
+        Assert.Equal("60", shortBreak.Value);
+
+        settings.Rows[0].Value = "50";
+        Assert.Contains("50:00", settings.Modes!.Cards[0].Legend);
+
+        settings.Modes.Cards[1].Pick();
+        Assert.Equal(WidgetSpec.PomodoroSmart, spec.Mode);
+        Assert.Equal(7, settings.Rows.Count);
+        Assert.Null(new WidgetSettings(new WidgetSpec { Kind = WidgetSpec.Clock }, () => { }).Modes);
+    }
+
+    [Fact]
+    public void Pomodoro_modes_show_both_cards_with_the_values_set_and_save_the_pick()
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 50 };
+        var saved = 0;
+        var modes = new PomodoroModes(spec, () => saved++);
+        Assert.Equal(2, modes.Cards.Count);
+        Assert.True(modes.Cards[0].Selected);
+        Assert.False(modes.Cards[1].Selected);
+        Assert.Equal(2, modes.Cards[0].Segments.Count);
+        Assert.Equal(4, modes.Cards[1].Segments.Count);
+        Assert.Contains("50:00", modes.Cards[0].Legend);
+        Assert.Contains("50:00", modes.Cards[1].Legend);
+
+        modes.Cards[1].Pick();
+        Assert.Equal(WidgetSpec.PomodoroSmart, spec.Mode);
+        Assert.Equal(1, saved);
+        Assert.True(modes.Cards[1].Selected);
+        Assert.Contains("8 seconds", modes.Cards[1].Detail);
+        Assert.True(new PomodoroWidget("p", spec).Smart);
+
+        modes.Cards[1].Pick();
+        Assert.Equal(1, saved);
+        modes.Cards[0].Pick();
+        Assert.Null(spec.Mode);
+        Assert.Equal(2, saved);
+    }
+
+    [Fact]
+    public void Clock_shows_seconds_and_the_hour_format_picked()
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.Clock };
+        spec.Set("hours", 1);
+        spec.Set("seconds", 1);
+        var clock = new ClockWidget("c", spec);
+        var now = new DateTime(2026, 10, 12, 15, 4, 9, 250);
+        clock.Tick(now);
+        Assert.Equal("15:04:09", clock.Time);
+        Assert.Equal(now.AddMilliseconds(750), clock.Due(now));
+
+        spec.Set("hours", 2);
+        spec.Set("seconds", null);
+        clock.Tick(now);
+        Assert.Equal("3:04", clock.Time);
+        Assert.Equal(new DateTime(2026, 10, 12, 15, 5, 0), clock.Due(now));
+    }
+
+    [Fact]
+    public void Temperature_unit_and_low_battery_limit_come_from_the_widget()
+    {
+        Assert.Equal("32°", new Weather { Fahrenheit = true }.Show(0));
+        Assert.Equal("0°", new Weather().Show(0));
+        var keyboard = new Peripheral("Teclado", PeripheralKind.Keyboard, 30, false);
+        Assert.True(PeripheralRow.IsLow(keyboard, 30));
+        Assert.False(PeripheralRow.IsLow(keyboard, 15));
+        Assert.False(PeripheralRow.IsLow(keyboard with { Charging = true }, 30));
     }
 
     [Fact]

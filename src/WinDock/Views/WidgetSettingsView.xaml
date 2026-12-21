@@ -1,0 +1,28 @@
+<UserControl x:Class="WinDock.Views.WidgetSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="clr-namespace:WinDock.Services">
+    <StackPanel>
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Name}" Width="240" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Ink}"
+                                       VerticalAlignment="Center" Margin="2,0,8,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBox Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="64"
+                                     Visibility="{Binding IsNumber, Converter={StaticResource Show}}"/>
+                            <ComboBox Style="{StaticResource FlatCombo}" Width="170" ItemsSource="{Binding Choices}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding Value, Mode=TwoWay}"
+                                      Visibility="{Binding IsChoice, Converter={StaticResource Show}}"/>
+                            <TextBlock Text="{Binding Unit}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
+                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Hint}" FontFamily="{StaticResource Mono}" FontSize="10" Foreground="{StaticResource Muted}"
+                                   Margin="2,3,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

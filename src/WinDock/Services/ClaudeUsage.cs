@@ -257,4 +257,12 @@ public sealed class ClaudeUsage
         if (elapsed <= TimeSpan.FromMinutes(30) || elapsed > window) return null;
         return used * (window / elapsed);
     }
+
+    public static (double Percent, DateTime Until)? DailyMark(DateTime? weekReset, DateTime now)
+    {
+        if (weekReset is not { } end || now >= end || now < end - WeekWindow) return null;
+        var start = end - WeekWindow;
+        var day = Math.Min(7, (int)((now - start) / TimeSpan.FromDays(1)) + 1);
+        return (day * 100.0 / 7, start.AddDays(day));
+    }
 }

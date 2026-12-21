@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -62,6 +63,37 @@ public sealed partial class WidgetChoice(string kind, bool isOn, Action<WidgetCh
         OnPropertyChanged(nameof(Label));
         OnPropertyChanged(nameof(Sizes));
         OnPropertyChanged(nameof(Size));
+    }
+}
+
+public sealed class OptionRow(WidgetOption option, WidgetSpec spec, Action changed) : ObservableObject
+{
+    string Prefix => $"opt_{option.Kind}_{option.Key}";
+
+    public string Name => Loc.T(Prefix);
+    public string Hint => Loc.T(Prefix + "_hint");
+    public string Unit => option.Unit.Length == 0 ? "" : Loc.T(option.Unit);
+    public bool IsChoice => option.Choices is not null;
+    public bool IsNumber => !IsChoice;
+
+    public IReadOnlyList<SizeOption> Choices =>
+        [.. (option.Choices ?? []).Select((key, i) => new SizeOption(i.ToString(CultureInfo.InvariantCulture), Loc.T(key)))];
+
+    public string Value
+    {
+        get => ((int)Math.Clamp(spec.Get(option.Key, option.Default), option.Min, option.Max)).ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+            {
+                OnPropertyChanged();
+                return;
+            }
+            var clamped = Math.Clamp(number, option.Min, option.Max);
+            spec.Set(option.Key, clamped == option.Default ? null : clamped);
+            OnPropertyChanged();
+            changed();
+        }
     }
 }
 

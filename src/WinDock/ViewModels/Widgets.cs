@@ -31,7 +31,7 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
 
     public void RefreshFace() => Face = Compact();
 
-    public bool Square(bool byDefault) => Spec.Size is { } size ? size == WidgetSpec.SquareSize : byDefault && this is not NoteWidget;
+    public bool Square(bool byDefault) => Spec.Size is { } size ? size == WidgetSpec.SquareSize : byDefault && this is not (NoteWidget or Cs2Widget);
 
     string? applied = spec.Size;
 
@@ -87,9 +87,18 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
     {
         Spec = spec;
         OnApply();
+        Poke();
     }
 
     protected virtual void OnApply() { }
+
+    public void Commit()
+    {
+        Save();
+        Apply(Spec);
+    }
+
+    protected double Option(string key) => WidgetOptions.Read(Spec, key);
 
     protected void Raise(string text) => Alert?.Invoke(text);
 
@@ -123,6 +132,7 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         WidgetSpec.Convert => new ConvertWidget(key, spec),
         WidgetSpec.Shelf => new ShelfWidget(key, spec),
         WidgetSpec.Cleanup => new CleanupWidget(key, spec),
+        WidgetSpec.Cs2 => new Cs2Widget(key, spec),
         _ => new ClockWidget(key, spec)
     };
 }
@@ -134,41 +144,47 @@ public sealed partial class ClockWidget(string key, WidgetSpec spec) : WidgetTil
     [ObservableProperty] string time = "";
     [ObservableProperty] string date = "";
 
+    bool Seconds => Option("seconds") > 0;
+
     public override void Tick(DateTime now)
     {
         var culture = Loc.Instance.Culture;
         var pt = Loc.Instance.Language == Loc.Portuguese;
-        Time = now.ToString(pt ? "HH:mm" : "h:mm", culture);
+        var h24 = Option("hours") switch { 1 => true, 2 => false, _ => pt };
+        Time = now.ToString((h24 ? "HH:mm" : "h:mm") + (Seconds ? ":ss" : ""), culture);
         Date = now.ToString(pt ? "ddd, d MMM" : "ddd, MMM d", culture).Replace(".", "");
     }
 
     public override void Click(DateTime now) => ShellGuard.Notifications();
 
-    public override DateTime Due(DateTime now) => NextMinute(now);
+    public override DateTime Due(DateTime now) =>
+        Seconds ? now.AddTicks(TimeSpan.TicksPerSecond - now.Ticks % TimeSpan.TicksPerSecond) : NextMinute(now);
 }
 
-public enum PomodoroPhase { Idle, Focus, Break }
+public enum PomodoroPhase { Idle, Focus, Extra, Break }
 
 public sealed partial class PomodoroWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
 {
     protected override CompactFace Compact() => new(Text, Label, Ring: Progress, Tip: Done.Length > 0 ? $"{Label} · {Done}" : Label);
-
-    public const int ShortBreak = 5, LongBreak = 15, Cycle = 4;
 
     DateTime endsAt;
     TimeSpan left;
     TimeSpan length;
     DateTime day;
 
+    public Func<TimeSpan> Idle { get; set; } = UserIdle.Elapsed;
+    public bool Smart => Spec.Mode == WidgetSpec.PomodoroSmart;
     public PomodoroPhase Phase { get; private set; }
     public bool Running { get; private set; }
     public override bool KeepsTime => Running;
-    public override DateTime Due(DateTime now) => Running ? NextSecond(now, endsAt - now) : DateTime.MaxValue;
+    public override DateTime Due(DateTime now) =>
+        Phase == PomodoroPhase.Extra ? now.AddSeconds(1) : Running ? NextSecond(now, endsAt - now) : DateTime.MaxValue;
     public int Completed { get; private set; }
     public int Today { get; private set; }
     public override bool CanReset => Phase != PomodoroPhase.Idle;
 
-    int Focus => Spec.Minutes is > 0 and <= 180 ? Spec.Minutes.Value : 25;
+    int Focus => (int)Option(WidgetSpec.MinutesKey);
+    TimeSpan IdleLimit => TimeSpan.FromSeconds(Option("idle"));
 
     [ObservableProperty] string text = "25:00";
     [ObservableProperty] string label = "";
@@ -176,9 +192,15 @@ public sealed partial class PomodoroWidget(string key, WidgetSpec spec) : Widget
     [ObservableProperty] double progress;
     [ObservableProperty] bool isBreak;
 
+    protected override void OnApply()
+    {
+        if (Phase == PomodoroPhase.Extra && !Smart) StartBreak(DateTime.Now, TimeSpan.Zero);
+    }
+
     public override void Click(DateTime now)
     {
-        if (Phase == PomodoroPhase.Idle) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), now);
+        if (Phase == PomodoroPhase.Extra) StartBreak(now, now - endsAt);
+        else if (Phase == PomodoroPhase.Idle) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), now);
         else if (Running)
         {
             left = endsAt - now;
@@ -208,36 +230,60 @@ public sealed partial class PomodoroWidget(string key, WidgetSpec spec) : Widget
         Running = true;
     }
 
+    void StartBreak(DateTime from, TimeSpan extra)
+    {
+        var bonus = TimeSpan.FromSeconds(Math.Floor(Math.Max(0, extra.TotalSeconds) * Option("bonus") / 100));
+        var pause = TimeSpan.FromMinutes(Completed % (int)Option("rounds") == 0 ? Option("longBreak") : Option("shortBreak")) + bonus;
+        Begin(PomodoroPhase.Break, pause, from);
+        Raise(bonus > TimeSpan.Zero
+            ? Loc.F("pomodoroBreakBonus", Clock(pause), Clock(bonus))
+            : Loc.F("pomodoroBreak", (int)pause.TotalMinutes));
+    }
+
+    void FinishFocus()
+    {
+        Completed++;
+        if (endsAt.Date != day) (day, Today) = (endsAt.Date, 0);
+        Today++;
+        if (Smart && Idle() < IdleLimit)
+        {
+            Phase = PomodoroPhase.Extra;
+            return;
+        }
+        StartBreak(endsAt, TimeSpan.Zero);
+    }
+
+    void WatchExtra(DateTime now)
+    {
+        var idle = Idle();
+        if (idle >= IdleLimit) StartBreak(now, now - idle - endsAt);
+    }
+
     public override void Tick(DateTime now)
     {
-        if (Running && now >= endsAt)
+        if (Phase == PomodoroPhase.Extra) WatchExtra(now);
+        else if (Running && now >= endsAt)
         {
-            if (Phase == PomodoroPhase.Focus)
-            {
-                Completed++;
-                if (endsAt.Date != day) (day, Today) = (endsAt.Date, 0);
-                Today++;
-                var pause = Completed % Cycle == 0 ? LongBreak : ShortBreak;
-                Begin(PomodoroPhase.Break, TimeSpan.FromMinutes(pause), endsAt);
-                Raise(Loc.F("pomodoroBreak", pause));
-            }
+            if (Phase == PomodoroPhase.Focus) FinishFocus();
             else
             {
-                Phase = PomodoroPhase.Idle;
-                Running = false;
+                if (Option("auto") > 0) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), endsAt);
+                else (Phase, Running) = (PomodoroPhase.Idle, false);
                 Raise(Loc.T("pomodoroFocus"));
             }
         }
 
+        var extra = Phase == PomodoroPhase.Extra;
         var remaining = Phase == PomodoroPhase.Idle ? TimeSpan.FromMinutes(Focus) : Running ? endsAt - now : left;
         if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
         Done = Today > 0 && now.Date == day ? Today.ToString(CultureInfo.InvariantCulture) : "";
-        Text = Clock(remaining + TimeSpan.FromMilliseconds(999));
-        Progress = Phase == PomodoroPhase.Idle || length <= TimeSpan.Zero ? 0 : 1 - remaining / length;
+        Text = extra ? "+" + Clock(now > endsAt ? now - endsAt : TimeSpan.Zero) : Clock(remaining + TimeSpan.FromMilliseconds(999));
+        Progress = extra ? 1 : Phase == PomodoroPhase.Idle || length <= TimeSpan.Zero ? 0 : 1 - remaining / length;
         IsBreak = Phase == PomodoroPhase.Break;
         Label = Phase switch
         {
             PomodoroPhase.Focus => Running ? Loc.T("focus") : Loc.T("paused"),
+            PomodoroPhase.Extra => Loc.T("pomodoroExtra"),
             PomodoroPhase.Break => Running ? Loc.T("break") : Loc.T("paused"),
             _ => Loc.T("pomodoro")
         };
@@ -518,13 +564,15 @@ public sealed partial class BatteryWidget : WidgetTile
     }
 }
 
-public sealed record PeripheralRow(Peripheral Device, bool Asleep)
+public sealed record PeripheralRow(Peripheral Device, bool Asleep, int LowAt)
 {
     public string Name => Device.Name;
     public string Glyph => Peripherals.Glyph(Device.Kind);
     public double Level => Device.Percent / 100.0;
     public string Text => Device.Charging ? $"⚡{Device.Percent}%" : $"{Device.Percent}%";
-    public bool Low => Device.Low;
+    public bool Low => IsLow(Device, LowAt);
+
+    public static bool IsLow(Peripheral device, int lowAt) => !device.Charging && device.Percent <= lowAt;
 
     public string Describe() =>
         $"{Name} · {Device.Percent}%" + (Device.Charging ? $" · {Loc.T("peripheralCharging")}" : "") + (Asleep ? $" · {Loc.T("peripheralAsleep")}" : "");
@@ -540,6 +588,7 @@ public sealed partial class PeripheralsWidget(string key, WidgetSpec spec) : Wid
         : new("—", Glyph: Peripherals.Glyph(PeripheralKind.Other), Tip: Tip, Dim: true);
 
     readonly Dictionary<string, (Peripheral Device, DateTime Seen)> known = new(StringComparer.OrdinalIgnoreCase);
+    int LowAt => (int)Option("low");
     Task? running;
     DateTime lastRead = DateTime.MinValue;
 
@@ -572,7 +621,7 @@ public sealed partial class PeripheralsWidget(string key, WidgetSpec spec) : Wid
     {
         foreach (var device in found) known[device.Name] = (device, now);
         foreach (var name in known.Where(k => now - k.Value.Seen > Forget).Select(k => k.Key).ToList()) known.Remove(name);
-        Rows = [.. known.Values.Select(k => new PeripheralRow(k.Device, k.Seen < now)).OrderBy(r => r.Asleep).ThenBy(r => r.Device.Percent)];
+        Rows = [.. known.Values.Select(k => new PeripheralRow(k.Device, k.Seen < now, LowAt)).OrderBy(r => r.Asleep).ThenBy(r => r.Device.Percent)];
         Top = [.. Rows.Take(3)];
         Empty = Rows.Count == 0;
         Tip = Empty ? Loc.T("peripheralsNone") : string.Join("\n", Rows.Select(r => r.Describe()));
@@ -583,7 +632,7 @@ public sealed partial class PeripheralsWidget(string key, WidgetSpec spec) : Wid
     {
         foreach (var device in found)
         {
-            if (!device.Low) Warned.Remove(device.Name);
+            if (!PeripheralRow.IsLow(device, LowAt)) Warned.Remove(device.Name);
             else if (Warned.Add(device.Name)) Raise(Loc.F("peripheralLow", device.Name, device.Percent));
         }
     }
@@ -630,8 +679,9 @@ public sealed partial class ClaudeWidget : WidgetTile
         Tint: Hot ? HotTint : SessionTint, InnerTint: Hot ? HotTint : WeekTint);
 
     static readonly HashSet<string> Alerted = [];
-    static readonly int[] Thresholds = [80, 95];
     static bool primed;
+
+    IEnumerable<int> Thresholds => new[] { (int)Option("warn1"), (int)Option("warn2") }.Distinct().Order();
 
     public override bool HasPanel => true;
 
@@ -640,6 +690,9 @@ public sealed partial class ClaudeWidget : WidgetTile
     [ObservableProperty] string sessionText = "—";
     [ObservableProperty] string weekText = "—";
     [ObservableProperty] bool hot;
+    [ObservableProperty] bool hasMark;
+    [ObservableProperty] System.Windows.GridLength markDone = new(0, System.Windows.GridUnitType.Star);
+    [ObservableProperty] System.Windows.GridLength markRest = new(1, System.Windows.GridUnitType.Star);
     [ObservableProperty] bool stale = true;
     [ObservableProperty] string tip = "Claude";
 
@@ -652,7 +705,11 @@ public sealed partial class ClaudeWidget : WidgetTile
         Week = (limits?.Week ?? 0) / 100;
         SessionText = limits?.Session is { } s ? $"{s:0}%" : "—";
         WeekText = limits?.Week is { } w ? $"{w:0}%" : "—";
-        Hot = Math.Max(limits?.Session ?? 0, limits?.Week ?? 0) >= 90;
+        var mark = ClaudeUsage.DailyMark(limits?.WeekReset, now);
+        HasMark = mark is not null;
+        MarkDone = new System.Windows.GridLength(mark?.Percent ?? 0, System.Windows.GridUnitType.Star);
+        MarkRest = new System.Windows.GridLength(100 - (mark?.Percent ?? 0), System.Windows.GridUnitType.Star);
+        Hot = Math.Max(limits?.Session ?? 0, limits?.Week ?? 0) >= Option("hot");
         Stale = usage.Status != ClaudeStatus.Ok;
         Tip = limits is null
             ? $"Claude · {Loc.T(StatusKey(usage.Status))}"
@@ -662,10 +719,10 @@ public sealed partial class ClaudeWidget : WidgetTile
         if (Waiting) Tip += $" · {Loc.T("claudeWaitingState")}";
     }
 
-    public static IEnumerable<(string Name, int Threshold, string Key)> Crossings(ClaudeLimits limits)
+    public static IEnumerable<(string Name, int Threshold, string Key)> Crossings(ClaudeLimits limits, IEnumerable<int> thresholds)
     {
         foreach (var (name, used, reset) in new[] { ("claudeSession", limits.Session, limits.SessionReset), ("claudeWeek", limits.Week, limits.WeekReset) })
-            foreach (var t in Thresholds)
+            foreach (var t in thresholds)
                 if (used >= t) yield return (name, t, $"{name}:{t}:{Window(reset):O}");
     }
 
@@ -674,7 +731,7 @@ public sealed partial class ClaudeWidget : WidgetTile
 
     void Warn(ClaudeLimits limits)
     {
-        foreach (var (name, threshold, key) in Crossings(limits))
+        foreach (var (name, threshold, key) in Crossings(limits, Thresholds))
             if (Alerted.Add(key) && primed) Raise(Loc.F("claudeAlert", Loc.T(name), threshold));
         primed = true;
     }
@@ -787,6 +844,7 @@ public sealed partial class WeatherWidget : WidgetTile
 
     public override void Tick(DateTime now)
     {
+        Service.Fahrenheit = Option("unit") switch { 1 => false, 2 => true, _ => Weather.RegionUsesFahrenheit };
         Service.Tick(now, Spec.Label);
         Show();
     }
@@ -805,7 +863,7 @@ public sealed partial class WeatherWidget : WidgetTile
             return;
         }
         var (glyph, key) = Weather.Describe(report.Code, report.Day);
-        Temp = Weather.Degrees(report.Temp);
+        Temp = Service.Show(report.Temp);
         Glyph = glyph;
         Condition = Loc.T(key);
         Place = report.Place;
@@ -1623,4 +1681,58 @@ public sealed partial class RigdeckWidget(string key, WidgetSpec spec) : WidgetT
         Count = n == 0 ? Loc.T("rigdeckFirst") : Loc.F(n == 1 ? "rigdeckOne" : "rigdeckMany", n);
         Tip = n == 0 ? "RigDeck" : $"RigDeck · {Count}";
     }
+}
+
+public sealed partial class Cs2Widget : WidgetTile
+{
+    public Cs2Widget(string key, WidgetSpec spec) : base(key, spec) => Cs2Gsi.Shared.Changed += Poke;
+
+    protected override CompactFace Compact() => new(Seconds, Label, Ring: Progress, Alert: Doomed, Tip: Tip);
+
+    static readonly TimeSpan Watch = TimeSpan.FromSeconds(5);
+
+    public override bool HasPanel => true;
+    public bool Active => Cs2Gsi.Shared.Present;
+    public override bool KeepsTime => Active;
+
+    public override DateTime Due(DateTime now) =>
+        Cs2Gsi.Shared.Bomb is { } bomb ? NextSecond(now, bomb.Left(now)) : Active ? now + Watch : DateTime.MaxValue;
+
+    [ObservableProperty] string seconds = "";
+    [ObservableProperty] string label = "";
+    [ObservableProperty] string tip = "";
+    [ObservableProperty] string tier = "";
+    [ObservableProperty] string detail = "";
+    [ObservableProperty] double progress;
+
+    bool Doomed => Tier is nameof(Cs2Verdict.Late) or nameof(Cs2Verdict.Lost);
+
+    public override void Tick(DateTime now)
+    {
+        Cs2Gsi.Shared.Start();
+        Cs2Gsi.Shared.Expire(now);
+        if (Cs2Gsi.Shared.Bomb is not { } bomb)
+        {
+            (Seconds, Label, Detail, Progress, Tier, Tip) = ("CS2", Loc.T("cs2Linked"), Loc.T("cs2Waiting"), 0, "", Loc.T("cs2LinkedTip"));
+            return;
+        }
+        var left = bomb.Left(now).TotalSeconds;
+        var verdict = bomb.Verdict(now);
+        Seconds = Math.Ceiling(left).ToString(CultureInfo.InvariantCulture);
+        Progress = left / Cs2Bomb.FuseSeconds;
+        Tier = verdict.ToString();
+        Label = Loc.T("cs2_" + verdict);
+        Detail = Describe(bomb, verdict, now);
+        Tip = Loc.F("cs2Tip", Math.Ceiling(left), Label, Detail);
+    }
+
+    static string Describe(Cs2Bomb bomb, Cs2Verdict verdict, DateTime now) => verdict switch
+    {
+        Cs2Verdict.Free => Loc.F("cs2Free", Math.Floor(bomb.Deadline(now))),
+        Cs2Verdict.KitOnly when bomb.WithoutKit => Loc.T("cs2NoKitYou"),
+        Cs2Verdict.KitOnly => Loc.F("cs2KitIn", Math.Floor(bomb.Deadline(now))),
+        Cs2Verdict.Late => Loc.F("cs2Blast", Math.Ceiling(bomb.Deadline(now))),
+        Cs2Verdict.Defusing => Loc.F("cs2Ahead", Math.Floor(bomb.Margin)),
+        _ => Loc.F("cs2Behind", Math.Ceiling(-bomb.Margin))
+    };
 }

@@ -48,6 +48,8 @@ public sealed class WidgetSpec
     public const string Convert = "convert";
     public const string Shelf = "shelf";
     public const string Cleanup = "cleanup";
+    public const string Cs2 = "cs2";
+    public const string PomodoroSmart = "smart";
     public const string SquareSize = "square";
     public const string WideSize = "wide";
     public const string FullSize = "full";
@@ -55,7 +57,7 @@ public sealed class WidgetSpec
 
     public static readonly string[] SingleSize = [Battery, Mic, Uninstall, Convert, Shelf, Cleanup];
 
-    public static readonly string[] Kinds = [Clock, Weather, Music, Claude, Pomodoro, Stopwatch, Timer, Countdown, Progress, Activity, Network, Battery, Peripherals, Mic, Note, Todo, Rigdeck, Steam, Epic, Gog, Ea, Ubisoft, BattleNet, Uninstall, Convert, Shelf, Cleanup];
+    public static readonly string[] Kinds = [Clock, Weather, Music, Claude, Pomodoro, Stopwatch, Timer, Countdown, Progress, Activity, Network, Battery, Peripherals, Mic, Note, Todo, Rigdeck, Steam, Epic, Gog, Ea, Ubisoft, BattleNet, Uninstall, Convert, Shelf, Cleanup, Cs2];
 
     public static readonly (string Key, string[] Kinds)[] Groups =
     [
@@ -63,7 +65,7 @@ public sealed class WidgetSpec
         ("daily", [Weather, Music, Mic, Note, Todo]),
         ("system", [Activity, Network, Battery, Peripherals]),
         ("tools", [Claude, Rigdeck, Convert, Shelf, Cleanup, Uninstall]),
-        ("games", [Steam, Epic, Gog, Ea, Ubisoft, BattleNet])
+        ("games", [Steam, Epic, Gog, Ea, Ubisoft, BattleNet, Cs2])
     ];
 
     public string Kind { get; set; } = Clock;
@@ -72,4 +74,22 @@ public sealed class WidgetSpec
     public int? Minutes { get; set; }
     public string? Text { get; set; }
     public string? Size { get; set; }
+    public string? Mode { get; set; }
+    public Dictionary<string, double>? Options { get; set; }
+
+    public const string MinutesKey = "minutes";
+
+    public double Get(string key, double fallback) =>
+        key == MinutesKey ? Minutes ?? fallback : Options?.GetValueOrDefault(key, fallback) ?? fallback;
+
+    public void Set(string key, double? value)
+    {
+        if (key == MinutesKey)
+        {
+            Minutes = value is { } minutes ? (int)minutes : null;
+            return;
+        }
+        if (value is { } number) (Options ??= [])[key] = number;
+        else if (Options is not null && Options.Remove(key) && Options.Count == 0) Options = null;
+    }
 }

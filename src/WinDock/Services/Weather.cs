@@ -35,7 +35,11 @@ public sealed class Weather
     public DateTime Due => running is not null ? DateTime.MaxValue
         : new[] { nextCall, lastTry + (Status == WeatherStatus.Ok ? Fresh : Retry) }.Max();
 
-    public static bool Fahrenheit => !RegionInfo.CurrentRegion.IsMetric;
+    public static bool RegionUsesFahrenheit => !RegionInfo.CurrentRegion.IsMetric;
+
+    public bool Fahrenheit { get; set; }
+
+    public string Show(double celsius) => Degrees(Fahrenheit ? celsius * 9 / 5 + 32 : celsius);
 
     public void Tick(DateTime now, string? city)
     {
@@ -76,8 +80,7 @@ public sealed class Weather
             spot = at;
             var url = FormattableString.Invariant($"https://api.open-meteo.com/v1/forecast?latitude={at.Lat:0.####}&longitude={at.Lon:0.####}") +
                 "&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
-                "&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto" +
-                (Fahrenheit ? "&temperature_unit=fahrenheit" : "");
+                "&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto";
             var report = Parse(await Http.GetStringAsync(url), at.Name, DateTime.Now);
             if (asked != place) return;
             Last = report ?? Last;

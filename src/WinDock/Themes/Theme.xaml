@@ -191,13 +191,25 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Row" CornerRadius="8" Padding="10,7,14,7" Background="Transparent">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="Check" Text="✓" Width="16" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="#FFB547" Visibility="Hidden"/>
-                            <TextBlock Text="{TemplateBinding Header}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}"/>
-                        </StackPanel>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Row" CornerRadius="8" Padding="10,7,14,7" Background="Transparent">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="Check" Text="✓" Width="16" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="#FFB547" Visibility="Hidden"/>
+                                <TextBlock Text="{TemplateBinding Header}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}"/>
+                                <TextBlock x:Name="Arrow" Text="›" Margin="14,0,0,0" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Muted}" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Border>
+                        <Popup x:Name="Submenu" Placement="Right" HorizontalOffset="-4" VerticalOffset="-6" AllowsTransparency="True" Focusable="False"
+                               IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Border Background="#F2171921" BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="12" Padding="5">
+                                <StackPanel IsItemsHost="True"/>
+                            </Border>
+                        </Popup>
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{StaticResource PlateHover}"/>
                         </Trigger>

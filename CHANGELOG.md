@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Smart mode for the Pomodoro widget. When the focus time ends while you are still typing or using the mouse, the dock does not interrupt: it shows the extra time and waits until you stop for 8 seconds, then starts a break that is 25% of the extra time longer. Pick Classic or Smart on the environment card, where the difference is explained, or by right-click. Classic stays the default. Only the time since your last input is read, never what you type.
+
+- Widget options. Right-click a widget and pick Settings to open its options in a window of their own, each with a short explanation. Pomodoro: focus time, short break, long break, rounds until the long break, starting the next focus by itself, and, in Smart mode, how long you must be stopped and the break bonus. Timer: its time. Clock: 24 or 12 hours and seconds. Weather: Celsius or Fahrenheit. Claude: the two usage notices and the alert look. Peripherals: the low battery limit. Values stay in range and each environment keeps its own.
+- Pomodoro mode cards. In the Pomodoro settings, Classic and Smart sit side by side, each with a timeline and an explanation using your own times, and you pick one by clicking its card. The Smart-only options show up when Smart is picked.
+
+### Fixed
+- Submenus in the dock menus did nothing when clicked, so the widget look menu could not be opened. They now open to the side.
+
 ## [0.7.1] - 2026-11-27
 
 ### Changed

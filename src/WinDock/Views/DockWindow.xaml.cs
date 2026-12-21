@@ -913,6 +913,7 @@ public partial class DockWindow : Window
             ConvertWidget convert => new ConvertPanel(convert, Dark),
             ShelfWidget shelf => new ShelfPanel(shelf, Dark, vm.Main.Notify),
             CleanupWidget cleanup => new CleanupPanel(cleanup, Dark),
+            Cs2Widget => new Cs2Panel(Dark),
             _ => null
         };
         if (next is not null) ShowFlyout(next, element);
@@ -1243,6 +1244,7 @@ public partial class DockWindow : Window
             widget.Poke();
         }));
         if (widget.Wide) AddSizes(menu, widget);
+        if (WidgetSettings.Has(widget.Spec)) menu.Items.Add(Item(Loc.T("widgetSettings"), () => WidgetSettingsWindow.Open(widget)));
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
         menu.Items.Add(Item(Loc.T("widgetLeft"), () => vm.MoveWidget(widget, -1), enabled: vm.Neighbor(widget, -1) is not null));
         menu.Items.Add(Item(Loc.T("widgetRight"), () => vm.MoveWidget(widget, 1), enabled: vm.Neighbor(widget, 1) is not null));

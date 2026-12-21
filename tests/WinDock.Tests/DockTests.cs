@@ -116,6 +116,56 @@ public class DockTests
     }
 
     [Fact]
+    public void Smart_pomodoro_waits_for_you_to_stop_then_adds_a_bonus_to_the_break()
+    {
+        var alerts = new List<string>();
+        var idle = TimeSpan.Zero;
+        var p = new PomodoroWidget("p", new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25, Mode = WidgetSpec.PomodoroSmart }) { Idle = () => idle };
+        p.Alert += alerts.Add;
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0);
+
+        p.Click(t0);
+        p.Tick(t0.AddMinutes(25));
+        Assert.Equal(PomodoroPhase.Extra, p.Phase);
+        Assert.Empty(alerts);
+
+        p.Tick(t0.AddMinutes(33));
+        Assert.Equal("+08:00", p.Text);
+        Assert.Equal(PomodoroPhase.Extra, p.Phase);
+
+        idle = TimeSpan.FromSeconds(8);
+        p.Tick(t0.AddMinutes(33).AddSeconds(8));
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.Equal("07:00", p.Text);
+        Assert.Single(alerts);
+        Assert.Contains("02:00", alerts[0]);
+        Assert.Equal(1, p.Completed);
+    }
+
+    [Fact]
+    public void Smart_pomodoro_breaks_at_once_when_you_already_stopped_and_clicking_ends_the_extra_time()
+    {
+        var idle = TimeSpan.FromSeconds(30);
+        var p = new PomodoroWidget("p", new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25, Mode = WidgetSpec.PomodoroSmart }) { Idle = () => idle };
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0);
+
+        p.Click(t0);
+        p.Tick(t0.AddMinutes(25));
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.Equal("05:00", p.Text);
+
+        p.Reset();
+        idle = TimeSpan.Zero;
+        p.Click(t0);
+        p.Tick(t0.AddMinutes(25));
+        Assert.Equal(PomodoroPhase.Extra, p.Phase);
+        p.Click(t0.AddMinutes(33));
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        p.Tick(t0.AddMinutes(33));
+        Assert.Equal("07:00", p.Text);
+    }
+
+    [Fact]
     public void Pomodoro_pause_freezes_the_remaining_time()
     {
         var p = new PomodoroWidget("p", new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25 });
@@ -142,14 +192,14 @@ public class DockTests
             p.Tick(t);
             if (i < 3)
             {
-                t = t.AddMinutes(PomodoroWidget.ShortBreak);
+                t = t.AddMinutes(5);
                 p.Tick(t);
             }
         }
         Assert.Equal(PomodoroPhase.Break, p.Phase);
-        p.Tick(t.AddMinutes(PomodoroWidget.ShortBreak));
+        p.Tick(t.AddMinutes(5));
         Assert.Equal(PomodoroPhase.Break, p.Phase);
-        p.Tick(t.AddMinutes(PomodoroWidget.LongBreak));
+        p.Tick(t.AddMinutes(15));
         Assert.Equal(PomodoroPhase.Idle, p.Phase);
     }
 

@@ -17,6 +17,14 @@ public class SystemTests
         """;
 
     [Fact]
+    public void Autostart_respects_the_windows_startup_toggle()
+    {
+        Assert.True(Autostart.IsApproved(null));
+        Assert.True(Autostart.IsApproved([2, 0, 0, 0]));
+        Assert.False(Autostart.IsApproved([3, 0, 0, 0]));
+    }
+
+    [Fact]
     public void Claude_retries_after_a_fetch_that_ends_at_once()
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
@@ -62,6 +70,8 @@ public class SystemTests
         var waiting = Assert.Single(ClaudeSessions.Read(dir, DateTime.UtcNow));
         Assert.Equal((ClaudeSessionState.Waiting, "windock"), (waiting.State, waiting.Name));
         ClaudeSessions.Record("""{"session_id":"abc-1","cwd":"F:\\GitHub\\windock","hook_event_name":"Stop"}""", dir);
+        Assert.Equal(ClaudeSessionState.Done, Assert.Single(ClaudeSessions.Read(dir, DateTime.UtcNow)).State);
+        ClaudeSessions.Record("""{"session_id":"abc-1","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}""", dir);
         Assert.Equal(ClaudeSessionState.Done, Assert.Single(ClaudeSessions.Read(dir, DateTime.UtcNow)).State);
         ClaudeSessions.Record("""{"session_id":"..\\evil","hook_event_name":"Stop"}""", dir);
         ClaudeSessions.Record("""{"session_id":"abc-1","hook_event_name":"SessionEnd"}""", dir);
@@ -152,18 +162,32 @@ public class SystemTests
     }
 
     [Fact]
+    public void Claude_daily_mark_grows_a_seventh_per_day_until_the_reset()
+    {
+        var reset = new DateTime(2026, 12, 3, 15, 0, 0);
+        var first = ClaudeUsage.DailyMark(reset, reset.AddDays(-7).AddMinutes(1))!.Value;
+        Assert.Equal(100.0 / 7, first.Percent, 6);
+        Assert.Equal(reset.AddDays(-6), first.Until);
+        var third = ClaudeUsage.DailyMark(reset, reset.AddDays(-4.5))!.Value;
+        Assert.Equal(300.0 / 7, third.Percent, 6);
+        Assert.Equal(100, ClaudeUsage.DailyMark(reset, reset.AddMinutes(-1))!.Value.Percent, 6);
+        Assert.Null(ClaudeUsage.DailyMark(reset, reset));
+        Assert.Null(ClaudeUsage.DailyMark(null, reset));
+    }
+
+    [Fact]
     public void Claude_alerts_once_per_threshold_and_reset_window()
     {
         var reset = new DateTime(2026, 10, 13, 9, 0, 0);
         var limits = new ClaudeLimits(85, reset, 96, reset.AddDays(3), DateTime.Now);
-        var crossings = ClaudeWidget.Crossings(limits).ToList();
+        var crossings = ClaudeWidget.Crossings(limits, [80, 95]).ToList();
         Assert.Equal(3, crossings.Count);
         Assert.Contains(crossings, c => c is { Name: "claudeSession", Threshold: 80 });
         Assert.DoesNotContain(crossings, c => c is { Name: "claudeSession", Threshold: 95 });
         Assert.Equal(crossings.Count, crossings.Select(c => c.Key).Distinct().Count());
-        var nextWindow = ClaudeWidget.Crossings(limits with { SessionReset = reset.AddHours(5) }).ToList();
+        var nextWindow = ClaudeWidget.Crossings(limits with { SessionReset = reset.AddHours(5) }, [80, 95]).ToList();
         Assert.NotEqual(crossings.First().Key, nextWindow.First().Key);
-        var jittered = ClaudeWidget.Crossings(limits with { SessionReset = reset.AddMilliseconds(-37) }).ToList();
+        var jittered = ClaudeWidget.Crossings(limits with { SessionReset = reset.AddMilliseconds(-37) }, [80, 95]).ToList();
         Assert.Equal(crossings.First().Key, jittered.First().Key);
     }
 
@@ -245,6 +269,7 @@ public class SystemTests
         Assert.Equal([Two[0]], DockHost.Targets(true, false, @"\\.\DISPLAY9", Two, Two[0]));
         Assert.Empty(DockHost.Targets(false, true, null, Two, Two[0]));
     }
+
     [Fact]
     public void Gpu_meter_reads_a_percentage_or_reports_no_gpu()
     {

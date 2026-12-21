@@ -34,13 +34,13 @@ public sealed class WeatherPanel : Flyout
             var (glyph, key) = Weather.Describe(report.Code, report.Day);
             var icon = Symbol(glyph, 40);
             icon.Margin = new Thickness(0, 0, 14, 0);
-            var temp = Text(Weather.Degrees(report.Temp), 30);
+            var temp = Text(weather.Show(report.Temp), 30);
             temp.FontWeight = FontWeights.Bold;
             temp.Margin = new Thickness(0, 0, 16, 0);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(Text(Loc.T(key), 12));
-            info.Children.Add(Spaced(Text(Loc.F("weatherFeels", Weather.Degrees(report.Feels)), 10, muted: true), 4));
-            info.Children.Add(Spaced(Text($"↑ {Weather.Degrees(report.High)}   ↓ {Weather.Degrees(report.Low)}", 10, muted: true), 3));
+            info.Children.Add(Spaced(Text(Loc.F("weatherFeels", weather.Show(report.Feels)), 10, muted: true), 4));
+            info.Children.Add(Spaced(Text($"↑ {weather.Show(report.High)}   ↓ {weather.Show(report.Low)}", 10, muted: true), 3));
             body.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -56,7 +56,7 @@ public sealed class WeatherPanel : Flyout
                 var symbol = Symbol(Weather.Describe(hour.Code, hour.Day).Glyph, 18);
                 symbol.Margin = new Thickness(0, 6, 0, 6);
                 column.Children.Add(Centered(symbol));
-                column.Children.Add(Centered(Text(Weather.Degrees(hour.Temp), 11)));
+                column.Children.Add(Centered(Text(weather.Show(hour.Temp), 11)));
                 hours.Children.Add(column);
             }
             body.Children.Add(hours);

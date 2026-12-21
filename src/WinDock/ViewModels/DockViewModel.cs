@@ -64,6 +64,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             Rebuild();
         };
         MediaSessions.Shared.Changed += OnMedia;
+        Cs2Gsi.Shared.Changed += OnCs2;
         Badges.Changed += Rebuild;
         Badges.Start();
         Rebuild();
@@ -223,7 +224,17 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         foreach (var mic in widgets.Values.OfType<MicWidget>()) mic.Refresh();
     }
 
-    bool MusicHidden => MediaSessions.Shared.Current is null && !musicGrace.IsEnabled;
+    bool cs2Shown;
+
+    void OnCs2()
+    {
+        var present = Cs2Gsi.Shared.Present;
+        if (present == cs2Shown) return;
+        cs2Shown = present;
+        Rebuild();
+    }
+
+    bool MusicHidden =>MediaSessions.Shared.Current is null && !musicGrace.IsEnabled;
 
     bool IsShared(AppWindow w)
     {
@@ -288,7 +299,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         var count = new Dictionary<string, int>();
         var shown = VisibleWidgets(env?.Model.ShownWidgets ?? [new WidgetSpec()], SystemVisible)
             .Select(w => Widget(env?.Id ?? "", count[w.Spec.Kind] = count.GetValueOrDefault(w.Spec.Kind) + 1, w.Spec))
-            .Where(w => !(w is MusicWidget && MusicHidden))
+            .Where(w => !(w is MusicWidget && MusicHidden) && !(w is Cs2Widget { Active: false }))
             .ToList();
         if (shown.Count > 0) desired.Add(Get("sep:widgets", () => new SeparatorTile("sep:widgets")));
         desired.AddRange(shown);
@@ -588,6 +599,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         system.Woke -= Wake;
         if (owner) tracker.TaskbarShown -= OnTaskbarShown;
         MediaSessions.Shared.Changed -= OnMedia;
+        Cs2Gsi.Shared.Changed -= OnCs2;
         Badges.Changed -= Rebuild;
         tracker.Changed -= Rebuild;
         tracker.Reshaped -= OnReshaped;

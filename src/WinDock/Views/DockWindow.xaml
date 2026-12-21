@@ -102,6 +102,18 @@
             <GradientStop Color="#B44436" Offset="0"/>
             <GradientStop Color="#8A1E14" Offset="1"/>
         </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCs2Go" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2FBF7F" Offset="0"/>
+            <GradientStop Color="#128A57" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCs2Kit" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F2A93B" Offset="0"/>
+            <GradientStop Color="#C97A0A" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCs2Late" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#D2483A" Offset="0"/>
+            <GradientStop Color="#9C1F14" Offset="1"/>
+        </LinearGradientBrush>
         <LinearGradientBrush x:Key="WindowsBlue" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#7FD3FF" Offset="0"/>
             <GradientStop Color="#1E88E5" Offset="1"/>
@@ -556,6 +568,13 @@
                                             <ScaleTransform ScaleX="{Binding Week}"/>
                                         </Border.RenderTransform>
                                     </Border>
+                                    <Grid Margin="0,-2" Visibility="{Binding HasMark, Converter={StaticResource Show}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{Binding MarkDone}"/>
+                                            <ColumnDefinition Width="{Binding MarkRest}"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="1.2" HorizontalAlignment="Right" CornerRadius="0.6" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"/>
+                                    </Grid>
                                 </Grid>
                                 <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding WeekText}" Style="{StaticResource Caption}" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
@@ -781,6 +800,49 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Stale}" Value="True">
                     <Setter TargetName="Face" Property="Opacity" Value="0.72"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:Cs2Widget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WiderSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border x:Name="Face" Style="{StaticResource WidgetFace}" Width="154" Background="{DynamicResource WPeripherals}">
+                        <Grid Margin="9,0,10,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="36"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="34" Height="34" VerticalAlignment="Center">
+                                <Ellipse Stroke="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}, ConverterParameter=track}" StrokeThickness="3.2"/>
+                                <v:RingArc Progress="{Binding Progress}" Stroke="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" StrokeThickness="3.2"
+                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <TextBlock Text="{Binding Seconds}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="12" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,0,0">
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Big}" FontSize="14"/>
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="9.5" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Tier}" Value="Free">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource WCs2Go}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tier}" Value="Defusing">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource WCs2Go}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tier}" Value="KitOnly">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource WCs2Kit}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tier}" Value="Late">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource WCs2Late}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tier}" Value="Lost">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource WCs2Late}"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>

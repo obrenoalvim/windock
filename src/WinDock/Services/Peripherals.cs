@@ -4,15 +4,10 @@ namespace WinDock.Services;
 
 public enum PeripheralKind { Keyboard, Mouse, Headset, Gamepad, Other }
 
-public sealed record Peripheral(string Name, PeripheralKind Kind, int Percent, bool Charging)
-{
-    public bool Low => !Charging && Percent <= Peripherals.LowPercent;
-}
+public sealed record Peripheral(string Name, PeripheralKind Kind, int Percent, bool Charging);
 
 public static class Peripherals
 {
-    public const int LowPercent = 15;
-
     const string BluetoothDevices = "System.Devices.ClassGuid:=\"{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}\"";
     const string BatteryLevel = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
     const string DeviceClass = "{2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} 4";

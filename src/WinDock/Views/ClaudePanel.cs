@@ -57,7 +57,8 @@ public sealed class ClaudePanel : Flyout
         {
             body.Children.Add(Section(Loc.T("claudeSession"), limits.Session, limits.SessionReset, null, now));
             body.Children.Add(Section(Loc.T("claudeWeek"), limits.Week, limits.WeekReset,
-                limits.Week is { } week ? ClaudeUsage.Projected(week, limits.WeekReset, ClaudeUsage.WeekWindow, now) : null, now));
+                limits.Week is { } week ? ClaudeUsage.Projected(week, limits.WeekReset, ClaudeUsage.WeekWindow, now) : null, now,
+                ClaudeUsage.DailyMark(limits.WeekReset, now)));
         }
 
         if (Message() is { } message)
@@ -152,7 +153,7 @@ public sealed class ClaudePanel : Flyout
         _ => "claudeWorkingState"
     };
 
-    StackPanel Section(string title, double? used, DateTime? reset, double? projected, DateTime now)
+    StackPanel Section(string title, double? used, DateTime? reset, double? projected, DateTime now, (double Percent, DateTime Until)? mark = null)
     {
         var top = new DockPanel();
         var value = Text(used is { } u ? $"{u:0}%" : "—", 20, font: Display);
@@ -164,7 +165,24 @@ public sealed class ClaudePanel : Flyout
         var meter = Meter((used ?? 0) / 100, LevelBrush(used ?? 0));
         meter.Margin = new Thickness(0, 8, 0, 6);
         section.Children.Add(meter);
+        if (mark is { } m)
+        {
+            var tick = new Grid { Margin = new Thickness(0, -3, 0, -3), ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(m.Percent, GridUnitType.Star) },
+                new ColumnDefinition { Width = new GridLength(100 - m.Percent, GridUnitType.Star) }
+            } };
+            tick.Children.Add(new Border { Width = 2, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Right, Background = Ink });
+            meter.Children.Add(tick);
+        }
         if (reset is { } at) section.Children.Add(Text(Loc.F("claudeResets", ResetText(at, now)), 10, muted: true));
+        if (mark is { } daily)
+        {
+            var line = Text(Loc.F("claudeDaily", Math.Round(daily.Percent), ResetText(daily.Until, now)), 10, muted: (used ?? 0) <= daily.Percent);
+            if ((used ?? 0) > daily.Percent) line.Foreground = Paint("#FFB547");
+            line.Margin = new Thickness(0, 3, 0, 0);
+            section.Children.Add(line);
+        }
         if (projected is { } p)
         {
             var pace = Text(p >= 100 ? Loc.T("claudePaceOver") : Loc.F("claudePace", Math.Round(p)), 10, muted: p < 100);
