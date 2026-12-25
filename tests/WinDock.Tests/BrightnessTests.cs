@@ -4,6 +4,7 @@ using WinDock.Services;
 
 namespace WinDock.Tests;
 
+[Collection("Language")]
 public class BrightnessTests
 {
     static readonly TimeSpan Soon = TimeSpan.FromSeconds(5);

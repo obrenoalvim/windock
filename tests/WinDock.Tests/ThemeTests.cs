@@ -7,6 +7,7 @@ using WinDock.ViewModels;
 
 namespace WinDock.Tests;
 
+[Collection("Language")]
 public class ThemeTests
 {
     [Fact]
