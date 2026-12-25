@@ -22,7 +22,7 @@ Um dock de vidro para o Windows com ambientes, widgets ao vivo e a lente de ampl
 
 ---
 
-O WinDock desenha o próprio dock na parte de baixo de cada tela: seus apps, pastas e widgets numa barra de vidro, com o ícone sob o ponteiro crescendo como no Mac. Cada **ambiente** (Trabalho, Jogos, Estudos, Fim de semana...) tem seus apps, widgets e cor, e troca por horário, pela roda do mouse ou por atalho. A troca é instantânea.
+O WinDock desenha o próprio dock na borda de cada tela que você escolher (embaixo, em cima, esquerda ou direita): seus apps, pastas e widgets numa barra de vidro, com o ícone sob o ponteiro crescendo como no Mac. Cada **ambiente** (Trabalho, Jogos, Estudos, Fim de semana...) tem seus apps, widgets e cor, e troca por horário, pela roda do mouse ou por atalho. A troca é instantânea.
 
 Inspirado no [PrimoDock](https://dock.oprimo.dev/) para macOS. Gratuito e de código aberto.
 
@@ -41,8 +41,8 @@ Para remover: clique com o botão direito no dock, escolha **Sair** e apague o `
 
 1. Abra as configurações (botão direito no dock, ícone da bandeja ou `Ctrl+Alt+W`). O app abre em inglês: clique em **PT** no canto superior direito. A aba **Ambientes** tem um cartão por ambiente.
 2. Clique em **+ Programa** em um cartão e escolha apps, apps da Microsoft Store, jogos da Steam, Epic, GOG, EA, Ubisoft e Battle.net, ou uma **Pasta...** para empilhar no dock (a de Downloads é uma boa).
-3. Ligue os **widgets** que quiser naquele ambiente: relógio, clima, música, uso do Claude, Pomodoro, cronômetro, timer, contagem regressiva, progresso, atividade, velocidade da rede, bateria, bateria de periféricos, microfone, nota, tarefas, RigDeck, jogos da Steam, Epic, GOG, EA, Ubisoft e Battle.net, desinstalador, conversor, prateleira e limpeza.
-4. Em **Agenda**, escolha os dias e horários em que o ambiente fica ativo. Ou pule isso e troque na mão: role a roda do mouse sobre o dock, use `Ctrl+Alt+1..9` ou escolha no menu do dock (botão direito no vidro).
+3. Ligue os **widgets** que quiser naquele ambiente: relógio, relógio mundial, clima, música, uso do Claude, Pomodoro, cronômetro, timer, treino intervalado, contagem regressiva, progresso, atividade, velocidade da rede, bateria, disco, site no ar, bateria de periféricos, microfone, nota, tarefas, água, cotação, lembretes, tempo de uso, RigDeck, jogos da Steam, Epic, GOG, EA, Ubisoft e Battle.net, desinstalador, conversor, prateleira, limpeza, conta-gotas, textos prontos, área de transferência, conversor de unidades, calculadora, gerador de senhas, QR Code, capturas de tela e manter acordado.
+4. Em **Agenda**, escolha os dias e horários em que o ambiente fica ativo. Ou pule isso e troque na mão: role a roda do mouse sobre o dock, use `Ctrl+Alt+1..9` ou escolha no menu do dock (botão direito no vidro). Em **Ligar quando abrir**, escolha programas que ligam o ambiente enquanto estiverem abertos.
 
 Os programas do cartão **Sempre fixos** aparecem em todos os ambientes, antes dos outros.
 
@@ -63,9 +63,12 @@ Os programas do cartão **Sempre fixos** aparecem em todos os ambientes, antes d
 - **Visuais.** Estilos de ícone (original, placa, squircle, vidro, monocromático, duotone, cinza) e de widget (colorido, igual ao dock, cor do ambiente, grafite).
 - **Substituir a barra de tarefas** (opcional). A barra do Windows some de vez enquanto o WinDock roda. O botão `^` mostra a barra por um momento, com os ícones da bandeja.
 - **Seguro por padrão.** A barra de tarefas, o espaço reservado na tela e qualquer janela escondida voltam quando o WinDock fecha. Se o WinDock cair, um pequeno processo vigia devolve tudo.
-- **Reservar espaço na tela** para janelas maximizadas pararem acima do dock, ou **ocultar automaticamente** para ele sumir até o ponteiro encostar na borda de baixo.
+- **Reservar espaço na tela** para janelas maximizadas pararem no dock, ou **ocultar automaticamente** para ele sumir até o ponteiro encostar na borda da tela.
 - **Sabe quando é tela cheia.** O dock sai da frente enquanto um jogo ou vídeo roda em tela cheia.
-- Nove temas na aba **Dock**: Escuro, Claro, Meia-noite, Neon, Canarinho, Aqua, Pôr do sol, Papel e Flutuante (sem barra, ícones sobre a área de trabalho). Qualquer monitor, arraste arquivos ou programas para o dock para fixá-los, e ícones demais encolhem para caber.
+- Grupos de programas: junte até 12 fixados num ícone só com **Agrupar com o próximo** no menu do ícone, e clique nele para escolher um.
+- Fundo e som: cada ambiente pode trocar o papel de parede e a saída de som quando você entra nele. Um botão devolve o seu papel de parede.
+- Posição das janelas: cada ambiente pode lembrar onde ficam as janelas dele e arrumar quando você pedir, ao entrar ou quando os programas abrem. Com Desfazer, e nunca por cima de jogo em tela cheia.
+- Quinze temas na aba **Dock**: Escuro, Claro, Meia-noite, Neon, Canarinho, Aqua, Pôr do sol, Papel, Floresta, Café, Cereja, Menta, Lavanda, Alto contraste e Flutuante (sem barra, ícones sobre a área de trabalho). Ou monte **Meu tema**: cores da barra, transparência, borda, arredondamento e bolinha, com a cor do texto escolhida para dar leitura e um texto curto para passar o tema a outra pessoa. Qualquer monitor, arraste arquivos ou programas para o dock para fixá-los, e ícones demais encolhem para caber.
 
 ## Widgets
 
@@ -73,20 +76,32 @@ Os programas do cartão **Sempre fixos** aparecem em todos os ambientes, antes d
 |---|---|---|---|
 | Relógio | Hora e data | Abre o calendário e as notificações | Some quando o dock já mostra o relógio do Windows |
 | Clima | Temperatura e condição, azul de dia e anil à noite | Painel com sensação térmica, máxima e mínima e as próximas horas | Digite a cidade no card do ambiente, ou deixe vazio para usar a localização do Windows; dados do Open-Meteo |
-| Música | O que toca no Spotify, no navegador ou em qualquer player: quadrado, a capa; largo, a capa, título, artista e progresso com play e pausa, ou com todos os controles (como no PrimoDock), ou sobre a capa desfocada | Painel com todos os players com mídia, lado a lado, cada um com anterior, play e próxima | Some quando nada está tocando |
+| Música | O que toca no Spotify, no navegador ou em qualquer player: quadrado, a capa; largo, a capa, título, artista e progresso com play e pausa, ou com todos os controles (como no PrimoDock), ou sobre a capa desfocada | Painel com todos os players com mídia, lado a lado, cada um com anterior, play e próxima, e a letra acompanhando a música (desligada por padrão; envia o nome da música e do artista para lrclib.net) | Some quando nada está tocando |
 | Uso do Claude | A sessão de 5 horas e a semana de 7 dias do seu plano do Claude | Painel com a renovação, o ritmo da semana, atualizar e as sessões abertas do Claude Code com o estado delas | Fica vermelho a partir de 90%; avisa em 80% e 95%; precisa do Claude Code logado no PC. Aviso opcional quando uma sessão espera por você ou termina (acrescenta quatro hooks ao `settings.json` do Claude Code; desliga no mesmo painel) |
 | Pomodoro | 25 min de foco, 5 de pausa, 15 a cada quatro | Inicia ou pausa | Conta os ciclos feitos hoje; botão direito zera ou escolhe o modo; avisa no fim. O modo **Inteligente** espera você ficar 8 segundos sem digitar nem usar o mouse, mostra o tempo extra e soma 25% dele à pausa; o **Clássico** pausa quando o tempo acaba. O modo se escolhe no cartão do ambiente ou com o botão direito |
-| Cronômetro | Tempo decorrido | Inicia ou pausa | Botão direito zera |
-| Timer | Contagem regressiva com anel | Inicia ou pausa | Role para ajustar os minutos, que ficam salvos; avisa no fim |
+| Cronômetro | Tempo decorrido | Inicia ou pausa | Botão direito marca volta ou zera; guarda o tempo depois de reiniciar |
+| Calendário | O dia de hoje e o mês | Abre o mês | Feriados nacionais do Brasil como opção; setas ou a roda trocam o mês |
+| Timer | Contagem regressiva com anel | Inicia ou pausa | Role para ajustar os minutos, que ficam salvos; avisa no fim, mesmo em outro ambiente ou depois de reiniciar |
+| Treino intervalado | Quanto falta na fase e a série | Painel para iniciar, pausar, pular ou recomeçar | Preparo, esforço, descanso e séries à sua escolha; som a cada troca e aviso no fim |
+| Notícias | Quantas manchetes são novas | Painel com até 15 manchetes de um feed RSS ou Atom; clique para abrir | Uma leitura a cada 10 minutos, só com o widget no dock |
+| Site no ar | Se um site responde e em quanto tempo | Painel com as últimas 20 consultas, consultar agora e abrir o site | Uma consulta por minuto, só com o widget no dock; pode avisar quando o site cai e quando volta |
 | Contagem regressiva | Dias até uma data | | Data e nome no cartão do ambiente; Natal por padrão |
+| Relógio mundial | A hora em outra cidade e a diferença para a sua | | Cidade e formato de 12 ou 24 horas nas configurações dele |
 | Progresso | Quanto do dia já foi | Alterna dia, semana, mês, ano | |
 | Atividade | Uso de processador e memória | | |
 | Velocidade da rede | Download e upload agora | | |
 | Bateria | Carga, ou na tomada | | Tempo restante na dica |
+| Disco | Um anel com o espaço usado e a letra da unidade | Painel com todas as unidades; clique em uma para mostrar no dock, ou abra no Explorador | Avisa uma vez quando a unidade mostrada fica com menos de 10% livre |
+| Servidores locais | Quantos servidores de desenvolvimento estão abertos | Painel com porta, programa e pasta do projeto; clique em um para abrir no navegador, copie o endereço ou encerre | Mostrar todas as portas lista todo programa que escuta; nada é gravado |
 | Periféricos | Bateria de dispositivos Bluetooth e de mouses e teclados Logitech (pelo receptor) | Painel com a carga e o estado de carregamento de cada um | Avisa quando um está acabando |
 | Nota | Um recado curto que fica no dock; quadrada, um post-it com o texto | Abre um editor | Salva junto com o ambiente |
 | Microfone | Se o microfone está ligado | Muta ou desmuta | Fica vermelho quando mutado |
 | Tarefas | Quantas faltam e a próxima; quadrado, o número com um anel do que já foi feito | Painel para adicionar (digite e Enter), concluir e remover tarefas, e limpar as concluídas | Salvas junto com o ambiente |
+| Lembretes | Um sino com a hora do próximo | Painel com a lista, e texto, hora e "Todo dia" para adicionar | Até 20, salvos sem criptografia. Avisa com o dock escondido ou com outro ambiente aberto; se o PC estava desligado, o aviso vem quando o WinDock abre |
+| Hábitos | Um anel com quantos hábitos já foram feitos hoje | Painel para marcar hoje ou corrigir um dos últimos 7 dias, com a sequência de cada hábito | Vira o dia sozinho à meia-noite |
+| Tempo de uso | O tempo de PC de hoje | Painel com hoje, ontem e os 8 programas mais usados do dia | Para de contar depois de 5 minutos sem uso (2 horas em tela cheia). Guarda só o nome do programa e o tempo, por 7 dias, neste PC |
+| Água | Copos de água de hoje e a meta | Soma um copo | Role para somar ou tirar; zera à meia-noite e avisa quando você bate a meta (8 copos, ou a sua) |
+| Cotação | Uma moeda em outra e a variação desde o dia útil anterior | Inverte o par | Moedas nas configurações dele; valores diários do Banco Central Europeu, pelo frankfurter.dev |
 | RigDeck | A marca do RigDeck e quantos atalhos você tem | Painel com os controles do PC (microfone, volume, mídia, bloquear, captura de tela) e seus atalhos: um app, um site, um comando, uma combinação de teclas, um som, ou um combo que faz várias coisas de uma vez, cada app no monitor que você escolher ou em tela cheia | O [RigDeck](https://github.com/obrenoalvim/rigdeck) como widget, sem precisar de servidor. Botão direito num atalho fecha o que ele abriu; um atalho para uma pasta lista os arquivos dela; salvo junto com o ambiente |
 | Jogos da Steam | A logo da Steam e quantos jogos estão instalados | Painel com busca; clique num jogo para abrir | **Instalados** ou **Todos**: Todos lista também os jogos que você tem e não instalou (o clique instala; precisa dos detalhes dos jogos públicos na Steam) |
 | Jogos da Epic | A logo da Epic e quantos jogos estão instalados | Painel com busca; clique num jogo para abrir | Só os instalados, porque a Epic guarda o resto da biblioteca atrás do login |
@@ -94,6 +109,22 @@ Os programas do cartão **Sempre fixos** aparecem em todos os ambientes, antes d
 | Desinstalador | Uma área para soltar | Solte apps do dock, atalhos ou arquivos nele | Acha cada programa no registro, na Loja ou na Steam e desinstala numa fila; as sobras vão para a Lixeira |
 | Conversor | Uma área para soltar | Solte imagens, vídeo, áudio ou documentos nele e escolha um formato | FFmpeg, LibreOffice e pdftotext fazem o trabalho numa fila com progresso; a cópia fica ao lado do original. Quem falta (FFmpeg ou LibreOffice) pode ser instalado com o winget |
 | Prateleira | Uma área para soltar, com os arquivos que guarda | Solte arquivos de qualquer pasta e arraste todos de uma vez, ou copie para colar com `Ctrl+V` | Os arquivos continuam onde estão |
+| Manter acordado | Uma xícara, com o tempo que falta | Clique para o PC não dormir e a tela não apagar; role para escolher 30 min, 1, 2 ou 4 horas | Sempre começa desligado ao abrir o WinDock e para quando o widget sai do dock |
+| Calculadora | Um ícone de calculadora | Painel com um campo para a conta e o resultado enquanto você digita; Enter copia | Entende `200 + 10%`, potência e parênteses, com vírgula ou ponto. Lembra as últimas 5 até fechar o WinDock |
+| Sorteio | Um ícone e o último resultado | Painel com moeda, dado ou sorteio de uma lista | Dado de 2 a 100 lados; a lista pode tirar quem já saiu |
+| Placar | Os dois maiores placares | Painel com 2 a 6 participantes, zerar e desfazer | Passo de 1, 5 ou 10; nomes e pontos continuam depois de reiniciar |
+| Energia | Um ícone, ou quanto falta para o PC desligar | Painel para bloquear, suspender, sair, reiniciar ou desligar | Desligar, suspender ou bloquear em 1 a 720 minutos, com aviso um minuto antes; fechar o WinDock cancela |
+| Contador | O número do primeiro contador | Painel para contar para cima e para baixo, até 6 contadores | Passo próprio de 1 a 1000; cada um pode zerar todo dia |
+| Área de transferência | Um ícone de prancheta | Painel com os últimos 20 textos copiados; clique em um para copiar de novo e fixe os que quiser guardar | Fica só na memória e some ao fechar o WinDock. Até 10 fixados são salvos, sem criptografia. Cópias que gerenciadores de senha marcam como privadas são ignoradas |
+| Busca rápida | Uma lupa | Caixa de busca de programas, jogos, janelas, ambientes e textos prontos, também em `Ctrl+Alt+F` |  |
+| Textos prontos | Um ícone de copiar | Painel com os seus textos salvos; clique em um para copiar | Até 30 textos, salvos sem criptografia, então não é lugar para senha |
+| Gerador de senhas | Um ícone de cadeado | Painel com uma senha pronta, de 8 a 64 caracteres, e quais caracteres usar | A senha nunca é salva, e a cópia fica fora do histórico da área de transferência do Windows |
+| QR Code | Um ícone de QR Code | Painel com a caixa de texto e o código, pronto para a câmera do celular; dá para copiar a imagem | Até 213 caracteres (acentos contam como dois). Feito no PC, nada vai para a internet e o texto não é salvo |
+| Capturas de tela | Um ícone de câmera | Painel com as 12 últimas capturas da pasta do Windows: clique para copiar, arraste para usar o arquivo em outro programa | Abre a pasta |
+| Fotos | Uma foto de uma pasta sua, trocando a cada 1, 5, 15, 30 ou 60 minutos | Painel com a foto inteira, anterior, próxima, abrir, mostrar na pasta e escolher pasta. Só leitura; foto que está só na nuvem é ignorada | Roda do mouse troca a foto |
+| Conversor de unidades | Um ícone de duas setas | Painel que converte comprimento, massa, temperatura, volume, área, velocidade e dados enquanto você digita | Clique no resultado para copiar |
+| Conta-gotas | A última cor escolhida | Pega uma cor de qualquer tela; clique ou Enter copia o código, Esc cancela, as setas andam um pixel | A dica mostra as últimas oito cores |
+| Copiar texto da tela | Um ícone | Clique, marque uma área e o texto é copiado, lido pelo Windows, sem internet; Esc cancela | Botão direito, Últimos textos lista os cinco últimos, só na memória |
 | Limpeza | Uma vassoura | Procura na Lixeira, arquivos temporários antigos, atalhos quebrados, dumps de falha, caches de navegador e de desenvolvimento e instaladores antigos em Downloads | Limpa só o que você marcar, depois de um segundo clique |
 
 **Opções, por widget.** Clique com o botão direito num widget e escolha **Configurações** para abrir as opções dele numa tela própria, cada uma com uma explicação de uma linha: Pomodoro (tempo de foco, pausa curta e longa, rodadas até a pausa longa, iniciar o próximo foco sozinho e, no modo Inteligente, o tempo parado e o bônus na pausa), Timer (tempo), Relógio (24 ou 12 horas, segundos), Clima (°C ou °F), Claude (os dois avisos de uso e o visual de alerta) e Periféricos (limite de bateria baixa). Os valores ficam numa faixa segura, e cada ambiente guarda os seus. No Pomodoro, a mesma tela começa com o Clássico e o Inteligente lado a lado, cada um com a linha do tempo e o que ele faz, e você escolhe clicando no cartão.
@@ -111,6 +142,8 @@ Os widgets continuam rodando quando você troca de ambiente, então um Pomodoro 
 | `Ctrl+Alt+W` | Abrir ou ocultar as configurações |
 | `Ctrl+Alt+1` ... `9` | Trocar para o 1º ... 9º ambiente |
 | `Win+1` ... `9` | Com a barra substituída: abre o 1º ... 9º app da dock, como um clique (`Win+Shift`: nova janela) |
+| `Ctrl+Alt+F` | Busca rápida: digite para abrir programas, jogos, janelas e ambientes, copiar um texto pronto ou fazer uma conta. `Enter` abre, `Ctrl+Enter` abre outra janela, `Esc` volta |
+| `Ctrl+Alt+B` | Usar o dock pelo teclado: setas, `Home` e `End` andam, uma letra pula para um nome, `Enter` abre, `Shift+F10` mostra o menu, `Esc` volta para onde você estava |
 | `Esc` | Fechar as configurações (o app continua rodando) |
 
 | Mouse no dock | O que faz |
@@ -118,17 +151,25 @@ Os widgets continuam rodando quando você troca de ambiente, então um Pomodoro 
 | Clique num app | Abre, traz a janela para a frente, ou minimiza se ela já está na frente. Várias janelas: mostra todas para escolher |
 | `Shift`+clique ou clique do meio | Abre outra janela |
 | `Ctrl`+clique | Mostra o programa no Explorador de Arquivos |
-| Botão direito num app | Nova janela, fixar ou desafixar (neste ambiente ou em todos), mostrar no Explorador, fechar janelas, encerrar processo |
+| Botão direito num app | Nova janela, arquivos recentes, fixar ou desafixar (neste ambiente ou em todos), mostrar no Explorador, fechar janelas, encerrar processo |
+| `Ctrl+Shift`+clique num programa | Abre como administrador |
+| Botão direito no vidro, **Abrir os programas deste ambiente** | Abre um por um e pula o que já está aberto |
+| Botão direito num programa, nas configurações | Renomeia, troca o ícone ou volta ao original |
+| Botão direito num programa fixado, **Separador depois deste** | Divide os programas fixados em grupos; botão direito na linha para remover |
 | Arrastar um ícone para o lado | Muda de lugar; arraste para cima e solte para tirar da dock (com **Desfazer**) |
 | Parar o ponteiro num app aberto | Prévia ao vivo das janelas |
 | Rolar a roda | Ambiente anterior ou próximo |
 | Botão direito no vidro | Ambientes, substituir a barra, ocultar automaticamente, janelas seguem, iniciar com o Windows, configurações, sair |
 | Soltar arquivos num app | Abre com aquele app |
+| Soltar arquivos numa pasta fixada | Move para ela (copia com `Ctrl` ou de outro disco, `Shift` força mover) |
 | Soltar arquivos ou programas no vidro | Fixa no ambiente atual |
+| Arrastar um site do navegador para a dock | Fixa o site no ambiente atual |
 
 ## Ambientes
 
 Ambientes iniciais são instalados na primeira execução: **Work** (seg-sex 09:00-18:00), **Games** (seg-sex 18:00-09:00), **Study** (manual) e **Weekend** (sáb-dom); renomeie como quiser. Programas que não estão instalados na sua máquina ficam de fora.
+
+O WinDock copia os ajustes e os ambientes uma vez por dia para `%APPDATA%\WinDock\backups` e guarda os últimos 14 dias. Se um arquivo estragar, a cópia boa mais nova volta sozinha. Para voltar a um dia anterior, use **Cópias automáticas** nas configurações do dock.
 
 Os ambientes ficam em `%APPDATA%\WinDock\presets` como JSON, e as configurações editam por você:
 
@@ -154,7 +195,7 @@ Os ambientes ficam em `%APPDATA%\WinDock\presets` como JSON, e as configuraçõe
 }
 ```
 
-`days` aceita `Mon-Fri`, `Sat,Sun`, `Fri-Mon`. O `end` é exclusivo e `24:00` é meia-noite. Vale o primeiro ambiente (pelo nome do arquivo) que combinar com o horário. `target` é um `.exe`, `.lnk` ou pasta (variáveis de ambiente funcionam). Apps da Loja e jogos são salvos como um launcher (`target` mais `args`, `icon` e um `appId`), por exemplo `steam://rungameid/1243130`. Tipos de widget: `clock`, `weather` (`label` é a cidade), `music`, `claude`, `pomodoro`, `stopwatch`, `timer`, `countdown`, `progress`, `activity`, `network`, `battery`, `peripherals`, `mic`, `note` (`text` é a nota), `todo` (`text` guarda uma tarefa por linha, com `[x] ` na frente das concluídas), `rigdeck` (`text` guarda os atalhos em JSON, feitos no painel), `steam` (`text` com `all` lista também os jogos não instalados), `epic`, `gog`, `ea`, `ubisoft`, `battlenet`, `uninstall`, `convert`, `shelf` e `cleanup`. `size` é `square` ou `wide` (a música aceita também `full` e `backdrop`); sem ele, vale o padrão. A `date` da contagem é `yyyy-MM-dd` para um dia fixo ou `MM-dd` para repetir todo ano.
+`days` aceita `Mon-Fri`, `Sat,Sun`, `Fri-Mon`. O `end` é exclusivo e `24:00` é meia-noite. Vale o primeiro ambiente (pelo nome do arquivo) que combinar com o horário. `target` é um `.exe`, `.lnk` ou pasta (variáveis de ambiente funcionam). Apps da Loja e jogos são salvos como um launcher (`target` mais `args`, `icon` e um `appId`), por exemplo `steam://rungameid/1243130`. Tipos de widget: `clock`, `worldclock`, `weather` (`label` é a cidade), `music`, `claude`, `pomodoro`, `stopwatch`, `timer`, `countdown`, `progress`, `activity`, `network`, `battery`, `disk` (`text` é a unidade, como `C:\`), `peripherals`, `mic`, `note` (`text` é a nota), `todo` (`text` guarda uma tarefa por linha, com `[x] ` na frente das concluídas), `water`, `currency`, `rigdeck` (`text` guarda os atalhos em JSON, feitos no painel), `steam` (`text` com `all` lista também os jogos não instalados), `epic`, `gog`, `ea`, `ubisoft`, `battlenet`, `uninstall`, `convert`, `shelf`, `cleanup`, `colorpicker`, `snippets`, `clipboard`, `units`, `calc`, `password`, `qrcode`, `reminders`, `habits`, `shots`, `usage` e `awake`. `size` é `square` ou `wide` (a música aceita também `full` e `backdrop`); sem ele, vale o padrão. A `date` da contagem é `yyyy-MM-dd` para um dia fixo ou `MM-dd` para repetir todo ano.
 
 ### O modo antigo da taskbar
 
@@ -196,7 +237,7 @@ dotnet test
 dotnet publish src/WinDock -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 ```
 
-`WinDock.exe --exit` fecha um WinDock aberto de forma limpa, útil antes de recompilar. Estrutura: `Models/` (ambientes, agenda, configurações), `Services/` (rastreio de janelas, barra e processo vigia, lançadores, fixados da taskbar, bandeja), `ViewModels/` (tiles do dock, widgets, MVVM Toolkit), `Views/` (janela do dock, painel da lente, prévias, pilhas de pastas, configurações) e `Themes/` (XAML).
+`WinDock.exe --exit` fecha um WinDock aberto de forma limpa, útil antes de recompilar. Defina `WINDOCK_HOME` para guardar as configurações em outra pasta. Estrutura: `Models/` (ambientes, agenda, configurações), `Services/` (rastreio de janelas, barra e processo vigia, lançadores, fixados da taskbar, bandeja), `ViewModels/` (tiles do dock, widgets, MVVM Toolkit), `Views/` (janela do dock, painel da lente, prévias, pilhas de pastas, configurações) e `Themes/` (XAML).
 
 ## Licença
 

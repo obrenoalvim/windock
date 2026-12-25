@@ -7,6 +7,64 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Program groups: put up to 12 pinned programs behind one dock icon, from the icon menu or the environment settings. A click opens the list, a badge adds up the notices, and Undo brings everything back. On the Windows taskbar they stay as separate pins.
+- Local servers widget: the development servers open on this PC, with port, program and project folder, and whether the network can reach them. Click to open in the browser, copy the address or stop the program with a second click. Show all ports lists the rest.
+- Power widget: shut down, sleep or lock after a while, from 1 minute to 12 hours. A notice on the screen one minute before has Cancel and 15 more minutes. It waits while you are using a full screen app, but not when a film is left playing. If the PC slept past the time, nothing runs.
+- Copy text from screen widget: click, mark an area and its text goes to the clipboard, read by Windows itself, offline. For errors that cannot be copied, videos, images and scanned PDFs.
+- Each environment can bring its own wallpaper and sound output, changed once when you enter it. Your own wallpaper is kept, per monitor, and one button brings it back.
+- Window positions per environment: save where the open windows of its programs are and put them back from the menu, on entering the environment (off by default) or when Open environment starts them. Undo puts them back, a missing monitor falls back to the main one, and exports leave the positions out.
+- My theme: pick the dock colors, transparency, border, roundness and dot color in Settings, Dock tab. It starts from the theme in use, the text color is chosen by contrast, and Copy theme and Paste theme share it as a short text.
+- Quick search: `Ctrl+Alt+F` or the new Quick search widget opens a box to find programs, games, open windows, environments and saved texts, or to do math. What you open most comes first.
+- Dock at the top of the screen: pick Bottom or Top in Settings, Dock tab. The lens, previews, panels and menus open downwards, and the reserved space and automatic hiding follow the chosen edge.
+- Dock on the left or right side of the screen: icons stack vertically, the lens grows into the screen and every widget uses its square version there. Your widget sizes come back when the dock returns to the bottom or top.
+- Pinned programs in Settings work from the keyboard: arrows to move between them, Ctrl+arrow to change the order, Delete to remove and Shift+F10 for the menu. Screen readers announce the name and position.
+- Photos widget: a picture frame for a folder on your PC, changing by itself every 1 to 60 minutes. Reads only, never changes a file and never downloads one from the cloud.
+- Lyrics in the music panel, following the song. Off by default: it asks first, because the song and artist names go to lrclib.net.
+- Power widget: lock, sleep, sign out, restart or shut down, now or in 15, 30, 60 or 120 minutes. Signing out, restarting and shutting down ask twice, and a scheduled shutdown warns one minute before.
+- Weather panel: humidity, wind, the chance of rain by hour, when to expect rain and the forecast for tomorrow. A missing value no longer throws the whole forecast away.
+- News widget: the latest headlines of an RSS or Atom feed, how many are new since you last looked, and a click to open them in the browser.
+- Scoreboard widget: points for 2 to 6 players in steps of 1, 5 or 10, with undo, reset and a mark on who is ahead.
+- Site status widget: shows whether an address answers and how fast, with the last 20 checks and an optional notice when it goes down or comes back.
+- Interval training widget: effort and rest sets with a sound at each change. It goes on in the right phase after a restart.
+- Use the dock with the keyboard: `Ctrl+Alt+B`, then arrows, a letter, `Enter`, `Shift+F10` and `Esc`. Screen readers announce each item.
+- An environment can turn on by itself while a program you pick is open, and give way when it closes. Switching by hand always wins.
+- Counter widget: up to 6 counters with a name and their own step, reset by hand with Undo or every day.
+- Draw widget: flip a coin, roll a die of 2 to 100 sides or draw from your own list, with the option to leave out who already came up.
+- Open all the programs of an environment at once, from the dock menu. What is already open is skipped.
+- Rename a pinned program and give it your own icon: right-click it in the settings.
+- Run a program as administrator: from its menu or with Ctrl+Shift+click.
+- Separators between pinned programs: right-click a pinned program or use + Separator in the settings.
+- Export an environment to a file and import it on another PC. What you wrote in the widgets and the schedule stay out of the file, and the programs are listed for you to check before anything is created.
+- Find a widget in the settings by its name or by what it does, and hover any widget to read what it is for.
+- Sound on notices, in the Dock tab: turn off the sound of the widget notices. What you just copied no longer makes a sound, and notices that arrive together ring once.
+- Duplicate an environment with its programs and widgets, and Undo after deleting one. The schedule and the reminders stay out of the copy, so nothing switches or warns twice.
+- Calendar widget: today on the dock and the month in the panel, with the Brazilian national holidays when Windows is set to Brazil or the option is on. Worked out on the PC.
+- Laps on the stopwatch: right-click it while it runs. The tooltip shows the last three.
+- Screen time widget: how long each program was in front today, with yesterday's total. Only the name of the program and the time are kept, for 7 days, on this PC, and it can all be cleared.
+- Screenshots widget: the last 12 captures of the Windows Screenshots folder. Click one to copy it, or drag it into another program.
+- Unit converter widget: length, mass, temperature, volume, area, speed and data. A click on the result copies it.
+- Reminders widget: a text and a time, once or every day, with a notice when it is due. It also warns with the dock hidden or another environment open, and what came due while the PC was off shows up when it is back on.
+- Automatic copies: settings and environments are copied once a day to `backups` in the WinDock data folder, the last 14 days kept. A damaged file is restored from the newest good copy, and a power cut while saving no longer breaks it.
+- The settings list the automatic copies by day, with Restore and Undo.
+- Habits widget: mark what you did today and see the last 7 days and the streak of each habit.
+- Disk widget: free space of a drive on the dock and all of them in the panel, with a notice when it drops below 10%.
+- QR code widget: type a text or link and point the phone camera at the screen. It is made on the PC, nothing goes to the internet and the text is not saved. The image can be copied.
+- Drag the programs of an environment to change their order in the settings window.
+- Calculator widget: type an expression and see the result right away, with percentages like `200 + 10%`. Enter copies it.
+- Password generator widget: 8 to 64 characters, never saved, and the copy stays out of the clipboard history.
+- Keep awake widget: click to stop the PC from sleeping, with an optional limit from 30 minutes to 4 hours.
+- Clipboard widget: the last 20 texts you copied, one click to copy again. Pin up to 10 to keep them; the rest stays in memory only, and copies marked as private by password managers are skipped.
+- Snippets widget: keep texts you use often and copy one with a click. An unfinished text is still there when you come back to the panel.
+- Recent files in the menu of an app: the last eight files that app opens. It follows the Windows setting that keeps recent files, so nothing shows when that is off.
+- Color picker widget: click it, point at any pixel on any screen and the color code goes to the clipboard. It keeps the last eight colors.
+- Currency widget: the value of one currency in another and the change since the previous business day, from the European Central Bank rates. Click to swap the pair.
+- Drag a site from the browser onto the dock to pin it, from the address bar or from a link.
+- Narrator and other screen readers read the name of each app and widget on the dock, whether the app is open and how many notifications it has.
+- World clock widget: the time in one of 13 cities, with the difference to your own time.
+- Water widget: click for each cup, scroll to correct, with a daily goal and a notice when you reach it. It starts over at midnight.
+- Dropping files on a pinned folder moves them there, like File Explorer: Ctrl copies, Shift moves, and another drive copies. Windows handles conflicts and undo.
+- Six dock themes: Forest, Mocha, Cherry, Mint, Lavender and High contrast.
+- The `WINDOCK_HOME` environment variable keeps the settings in another folder.
 - Clicking an app pulses its icon until its window appears, and a second click during that wait no longer opens a second instance.
 - When something fails, WinDock shows a notice once per session pointing to Report a problem in the tray menu, while every failure still goes to the error log.
 
@@ -16,6 +74,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pomodoro mode cards. In the Pomodoro settings, Classic and Smart sit side by side, each with a timeline and an explanation using your own times, and you pick one by clicking its card. The Smart-only options show up when Smart is picked.
 
 ### Fixed
+- When the settings file cannot be written, switching environments says so and stays where it was, instead of showing one environment and saving another.
+- An environment that turns on with a program works again even when the one before it could not be applied to the taskbar.
+- With another monitor below, the pointer over there no longer counts as touching the bottom edge, so a hidden dock stays hidden.
+- Pomodoro: one and the same on every monitor, and a PC that slept through the end no longer replays missed phases or counts sleep as extra work.
+- Pomodoro and Keep awake last the right time across a daylight saving change.
+- When the Windows clock is set back, the dock keeps updating, the notice sound still plays, and a running stopwatch or timer survives a restart.
+- Countdown: a date that has passed no longer says "it is today".
+- Note: text is saved while you type, so a shutdown or an environment switch no longer loses it. To-do: a task typed without Enter is still there when you reopen the panel.
+- Text snippets: saving an edit no longer overwrites another snippet when one was deleted on a second monitor.
+- Scoreboard: Undo on one monitor keeps the points given on the other.
+- File shelf: files on a drive that is unplugged stay on the shelf.
+- Counter, scoreboard and draw: a long name is no longer cut in the middle of an emoji.
+- A settings or environment file with an empty, unknown or broken value (day, time, color, list) no longer stops the settings from opening.
+- A schedule that starts and ends at the same time lasts the whole day instead of never turning on.
+- A number beyond the limit in a widget option goes to the limit instead of being thrown away, and turning a widget on keeps the ones a newer version added.
+- Screen readers announce the sliders, lists and boxes of the settings by name.
+- Brightness: many quick steps on a slow monitor end on the last value you asked for, and closing the panel right after a step no longer loses it.
+- Sound panel: the list of outputs follows a device that is plugged in, removed or made the default while the panel is open.
+- Batteries: a device that never answers no longer stops the next readings, and an unknown or impossible level is ignored instead of showing 0% or more than 100%.
+- Clipboard history: a copy whose privacy mark cannot be read is left out.
+- The picture that covers the taskbar while pins change no longer stays on screen when Windows refuses the capture.
+- The Windows taskbar comes back after a forced shutdown in the middle of saving, and only windows hidden by WinDock are shown again.
+- Changing pins no longer restarts Explorer for other signed-in users.
+- Reading icon badges no longer holds the dock for a moment.
+- Weather no longer shows hours that already passed, or an old rain notice, after hours without internet.
+- Typing a letter in keyboard mode no longer fails when an item name starts with an emoji.
+- Undoing a deleted environment no longer leaves the environment you picked after deleting it.
+- Uninstaller: a program whose uninstaller is a script in a folder with spaces is really uninstalled, instead of being reported as done.
+- The CS2 bomb timer goes away when the game closes with the bomb planted.
+- Converting an image whose name has a `%d` in it reads and writes that exact file, and no longer replaces another picture.
+- One Steam or Epic file that cannot be read no longer hides all the other games.
+- The music widget no longer keeps the cover of the previous song when the player sends the new title first.
+- The network widget no longer shows a huge peak when a VPN or an adapter connects.
+- A cut or incomplete weather answer keeps the last forecast instead of failing.
+- A widget panel taller than the screen now scrolls instead of going past the edge, also at high zoom and on a second monitor.
+- An open Calendar panel now follows the turn of the day, and a PC clock that goes back no longer erases days of the Habits and Screen time widgets or stops the count.
+- Undo after removing a pinned program or separator puts it back in the right place, and never twice, even if you changed other things meanwhile.
+- The next environment change is shown correctly after the PC sleeps for whole hours.
+- The dock no longer keeps old copies of its widgets in memory after a monitor is disconnected or a timer is removed.
+- Uninstalling a portable program no longer offers a parent folder that only has a similar name: `Games\Solitaire\game.exe` offered the whole `Games` folder.
+- An environment is only deleted after its backup copy is made. If the copy fails, nothing changes and a message says so.
+- Cleanup no longer follows a folder link: files that a link inside the temporary folders points to were deleted. Links are now left alone.
+- The weather no longer disappears when the service sends an hour without a condition.
+- Steam games with quotes in the name show the full name.
+- A schedule that crosses midnight, such as 22:00 to 02:00, now turns the environment on. It belongs to the day it starts.
+- The unit converter reads numbers with thousands separators, such as 1.000,5 or 1,000.5.
+- Pinning an open Chrome or Edge app (PWA) pins that app instead of the browser.
+- More than one Chrome or Edge app (PWA) can be pinned; the second was refused as a repeat because both shortcuts open the same program (#3).
+- The stopwatch and the timer keep their time when the dock or the PC restarts, and a timer that ended meanwhile warns once.
+- The first right click on the tray icon opens its menu. It used to show nothing until the second click. The menu is now created on that click instead of at startup.
+- The scroll bar of the panels can be seen in the light theme.
+- A notice raised while WinDock is still starting is no longer lost.
+- The sound, brightness and password sliders show their track in the light theme.
+- Text boxes in the panels can be seen in the light themes, and the hint of the to-do panel is no longer cut.
+- Win+1 to 9 could stop working until WinDock restarted when the dock was busy for a moment. The shortcut now runs on a thread of its own.
 - Submenus in the dock menus did nothing when clicked, so the widget look menu could not be opened. They now open to the side.
 
 ## [0.7.1] - 2026-11-27

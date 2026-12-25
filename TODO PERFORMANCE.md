@@ -60,16 +60,6 @@ Side effects to know: the first time the settings window opens it now pays its o
 - **Risk:** the dock would show before the taskbar is gone, so it can overlap the taskbar and jump when the work area changes. `Peek` could also race with a hide that is still queued.
 - **Effort:** Medium
 
-### Tray menu built at startup
-- **Layer:** Startup
-- **Source:** startup trace of 2026-11-12
-- **What:** `new ContextMenuStrip()` costs about 85 ms at startup (75 ms resolving `ToolStripManager.DefaultFont`). Create it on the first right click.
-- **Where:** `Services/TrayService.cs`
-- **Expected gain:** under 85 ms; likely inside the noise of the startup measurement.
-- **How to measure:** startup procedure above with 8 interleaved pairs.
-- **Risk:** `NotifyIcon` only opens a menu that is already assigned when the click arrives, so the menu has to be attached on mouse down.
-- **Effort:** Low
-
 ### Media session and running-app icons during the first rebuild
 - **Layer:** Startup
 - **Source:** startup trace of 2026-11-12
