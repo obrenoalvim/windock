@@ -8,6 +8,7 @@ namespace WinDock.Services;
 public static class Launcher
 {
     static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B");
+    const int UserCancelled = 1223;
 
     [DllImport("shell32.dll", PreserveSig = false)]
     static extern nint SHGetKnownFolderPath(ref Guid id, uint flags, nint token);
@@ -54,15 +55,40 @@ public static class Launcher
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
     }
 
+    public static ProcessStartInfo? ElevatedStart((string Exe, string? Args)? opener, string? appId, string? link = null)
+    {
+        if (opener is not { } target || appId?.Contains('!') == true) return null;
+        if (!target.Exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
+        if (target.Args?.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) == true) return null;
+        if (target.Args is not null && (target.Args.Contains("--app=") || target.Args.Contains("--app-id="))) return null;
+        return link is null ? Info(target.Exe, target.Args, "runas") : Info(link, null, "runas");
+    }
+
+    public static bool? Elevate(ProcessStartInfo info)
+    {
+        try
+        {
+            Process.Start(info)?.Dispose();
+            return true;
+        }
+        catch (Win32Exception e) when (e.NativeErrorCode == UserCancelled) { return null; }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException) { return false; }
+    }
+
     static bool Shell(string file, string? args = null)
     {
         try
         {
-            var info = new ProcessStartInfo(file) { UseShellExecute = true, Arguments = args ?? "" };
-            if (Path.IsPathRooted(file) && Path.GetDirectoryName(file) is { } dir && Directory.Exists(dir)) info.WorkingDirectory = dir;
-            Process.Start(info)?.Dispose();
+            Process.Start(Info(file, args))?.Dispose();
             return true;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException) { return false; }
+    }
+
+    static ProcessStartInfo Info(string file, string? args, string verb = "")
+    {
+        var info = new ProcessStartInfo(file) { UseShellExecute = true, Arguments = args ?? "", Verb = verb };
+        if (Path.IsPathRooted(file) && Path.GetDirectoryName(file) is { } dir && Directory.Exists(dir)) info.WorkingDirectory = dir;
+        return info;
     }
 }

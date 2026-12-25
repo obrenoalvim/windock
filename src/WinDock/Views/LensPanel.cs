@@ -24,6 +24,9 @@ public sealed class LensPanel : Panel
     public static readonly DependencyProperty InsetProperty = DependencyProperty.Register(nameof(Inset), typeof(Thickness), typeof(LensPanel),
         new FrameworkPropertyMetadata(new Thickness(12, 10, 12, 12), FrameworkPropertyMetadataOptions.AffectsMeasure));
 
+    public static readonly DependencyProperty EdgeProperty = DependencyProperty.Register(nameof(Edge), typeof(DockEdge), typeof(LensPanel),
+        new FrameworkPropertyMetadata(DockEdge.Bottom, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
+
     public static readonly DependencyProperty BarBrushProperty = Paint(nameof(BarBrush));
     public static readonly DependencyProperty BarStrokeProperty = Paint(nameof(BarStroke));
     public static readonly DependencyProperty GlowBrushProperty = Paint(nameof(GlowBrush));
@@ -51,6 +54,7 @@ public sealed class LensPanel : Panel
     public double StrokeWidth { get => (double)GetValue(StrokeWidthProperty); set => SetValue(StrokeWidthProperty, value); }
     public LensMode Mode { get => (LensMode)GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
     public Thickness Inset { get => (Thickness)GetValue(InsetProperty); set => SetValue(InsetProperty, value); }
+    public DockEdge Edge { get => (DockEdge)GetValue(EdgeProperty); set => SetValue(EdgeProperty, value); }
     public Brush? BarBrush { get => (Brush?)GetValue(BarBrushProperty); set => SetValue(BarBrushProperty, value); }
     public Brush? BarStroke { get => (Brush?)GetValue(BarStrokeProperty); set => SetValue(BarStrokeProperty, value); }
     public Brush? GlowBrush { get => (Brush?)GetValue(GlowBrushProperty); set => SetValue(GlowBrushProperty, value); }
@@ -64,25 +68,31 @@ public sealed class LensPanel : Panel
     public static void SetIndicator(DependencyObject o, int value) => o.SetValue(IndicatorProperty, value);
 
     public Rect Bar { get; private set; }
-    public double BaseWidth { get; private set; }
+    public double BaseLength { get; private set; }
 
     public event EventHandler? Arranged;
 
     protected override Size MeasureOverride(Size available)
     {
         var free = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        double width = 0, height = 0;
+        var vertical = DockGeometry.Vertical(Edge);
+        double length = 0, thickness = 0;
         foreach (UIElement child in InternalChildren)
         {
             child.Measure(free);
-            width += child.DesiredSize.Width;
-            height = Math.Max(height, child.DesiredSize.Height);
+            length += Length(child);
+            thickness = Math.Max(thickness, Thick(child));
         }
         var inset = Inset;
-        width += Gap * Math.Max(0, InternalChildren.Count - 1) + inset.Left + inset.Right;
-        BaseWidth = width;
-        return new Size(width, height + inset.Top + inset.Bottom);
+        length += Gap * Math.Max(0, InternalChildren.Count - 1) + (vertical ? inset.Top + inset.Bottom : inset.Left + inset.Right);
+        thickness += vertical ? inset.Left + inset.Right : inset.Top + inset.Bottom;
+        BaseLength = length;
+        return vertical ? new Size(thickness, length) : new Size(length, thickness);
     }
+
+    double Length(UIElement child) => DockGeometry.Vertical(Edge) ? child.DesiredSize.Height : child.DesiredSize.Width;
+
+    double Thick(UIElement child) => DockGeometry.Vertical(Edge) ? child.DesiredSize.Width : child.DesiredSize.Height;
 
     protected override Size ArrangeOverride(Size final)
     {
@@ -97,40 +107,48 @@ public sealed class LensPanel : Panel
         }
 
         var inset = Inset;
-        var widths = children.Select(c => c.DesiredSize.Width).ToArray();
+        var vertical = DockGeometry.Vertical(Edge);
+        var extent = vertical ? final.Width : final.Height;
+        var room = vertical ? final.Height : final.Width;
+        var (before, after) = vertical ? (inset.Top, inset.Bottom) : (inset.Left, inset.Right);
+        var lengths = children.Select(Length).ToArray();
         var lens = children.Select(GetLens).ToArray();
-        var tileHeight = children.Max(c => c.DesiredSize.Height);
-        var baseTotal = widths.Sum() + Gap * (n - 1);
-        var x0 = Math.Round((final.Width - baseTotal) / 2);
-        var bottom = final.Height - inset.Bottom;
+        var baseTotal = lengths.Sum() + Gap * (n - 1);
+        var start = Math.Round((room - baseTotal) / 2);
+        var barThickness = children.Max(Thick) + (vertical ? inset.Left + inset.Right : inset.Top + inset.Bottom);
+        var barStart = DockGeometry.BarStart(Edge, extent, barThickness);
+        var anchor = DockGeometry.Anchor(Edge, extent, inset);
         var amplitude = Mode == LensMode.None ? 0 : Amplitude;
-        var pointer = Pointer - x0;
+        var pointer = Pointer - start;
 
-        var layout = LensMath.Layout(widths, lens, Gap, pointer, Mode == LensMode.Magnify ? amplitude : 0, Magnification, Radius);
+        var layout = LensMath.Layout(lengths, lens, Gap, pointer, Mode == LensMode.Magnify ? amplitude : 0, Magnification, Radius);
         var hovered = -1;
         if (Mode == LensMode.Scale && amplitude > 0)
             for (var i = 0; i < n; i++)
-                if (lens[i] && pointer >= layout.Left[i] && pointer < layout.Left[i] + widths[i] + Gap) hovered = i;
+                if (lens[i] && pointer >= layout.Left[i] && pointer < layout.Left[i] + lengths[i] + Gap) hovered = i;
 
         for (var i = 0; i < n; i++)
         {
             var child = children[i];
-            var w = widths[i];
-            var h = child.DesiredSize.Height;
+            var length = lengths[i];
+            var thick = Thick(child);
             var scale = i == hovered ? 1 + Math.Min(Magnification - 1, ScaleCap) * amplitude : layout.Scale[i];
-            var slot = Mode == LensMode.Magnify ? w * layout.Scale[i] : w;
-            var left = x0 + layout.Left[i];
-            child.Arrange(new Rect(left + (slot - w) / 2, bottom - h, w, h));
+            var slot = Mode == LensMode.Magnify ? length * layout.Scale[i] : length;
+            var at = start + layout.Left[i];
+            var across = DockGeometry.Inward(Edge) > 0 ? anchor : anchor - thick;
+            child.Arrange(DockGeometry.Oriented(Edge, at + (slot - length) / 2, across, length, thick));
             Transform(child, scale);
 
             var kind = GetIndicator(child);
-            if (kind > 0) indicators.Add((new Point(left + slot / 2, final.Height - inset.Bottom / 2), kind));
+            if (kind <= 0) continue;
+            var dot = DockGeometry.Dot(Edge, barStart, barThickness, inset);
+            indicators.Add((vertical ? new Point(dot, at + slot / 2) : new Point(at + slot / 2, dot), kind));
         }
 
         var last = n - 1;
-        var right = x0 + layout.Left[last] + (Mode == LensMode.Magnify ? widths[last] * layout.Scale[last] : widths[last]);
-        Bar = new Rect(x0 + layout.Left[0] - inset.Left, bottom - tileHeight - inset.Top,
-            right - (x0 + layout.Left[0]) + inset.Left + inset.Right, tileHeight + inset.Top + inset.Bottom);
+        var first = start + layout.Left[0];
+        var end = start + layout.Left[last] + (Mode == LensMode.Magnify ? lengths[last] * layout.Scale[last] : lengths[last]);
+        Bar = DockGeometry.Oriented(Edge, first - before, barStart, end - first + before + after, barThickness);
         InvalidateVisual();
         Arranged?.Invoke(this, EventArgs.Empty);
         return final;
@@ -142,9 +160,10 @@ public sealed class LensPanel : Panel
         {
             t = new ScaleTransform();
             transforms[child] = t;
-            child.RenderTransformOrigin = new Point(0.5, 1);
             child.RenderTransform = t;
         }
+        var origin = DockGeometry.Origin(Edge);
+        if (child.RenderTransformOrigin != origin) child.RenderTransformOrigin = origin;
         if (t.ScaleX != scale) t.ScaleX = t.ScaleY = scale;
     }
 
@@ -158,17 +177,18 @@ public sealed class LensPanel : Panel
     {
         if (Bar.IsEmpty) return;
         var bar = Bar;
-        var corner = Math.Min(Corner, bar.Height / 2);
+        var vertical = DockGeometry.Vertical(Edge);
+        var corner = Math.Min(Corner, (vertical ? bar.Width : bar.Height) / 2);
 
         if (Amplitude > 0.01 && Mode != LensMode.None)
-            dc.DrawRectangle(Catcher, null, new Rect(bar.Left, 0, bar.Width, Math.Max(0, bar.Top)));
+            dc.DrawRectangle(Catcher, null, DockGeometry.Catcher(Edge, bar, RenderSize, (bar.Width - Inset.Left - Inset.Right) * (Magnification - 1) + 48));
 
         if (ShadowBrush is { } shadow)
             for (var k = 1; k <= 3; k++)
             {
                 var r = bar;
                 r.Inflate(k * 1.5, k * 1.5);
-                r.Offset(0, k);
+                r.Offset(DockGeometry.ShadowOffset(Edge, k));
                 dc.DrawRoundedRectangle(shadow, null, r, corner + k * 1.5, corner + k * 1.5);
             }
 
@@ -181,7 +201,10 @@ public sealed class LensPanel : Panel
         foreach (var (center, kind) in indicators)
         {
             if (kind == 2 && FocusBrush is { } focus)
-                dc.DrawRoundedRectangle(focus, null, new Rect(center.X - 7, center.Y - 2, 14, 4), 2, 2);
+            {
+                var pill = vertical ? new Rect(center.X - 2, center.Y - 7, 4, 14) : new Rect(center.X - 7, center.Y - 2, 14, 4);
+                dc.DrawRoundedRectangle(focus, null, pill, 2, 2);
+            }
             else if (IndicatorBrush is { } dot)
                 dc.DrawEllipse(dot, null, center, 2.2, 2.2);
         }

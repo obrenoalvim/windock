@@ -232,6 +232,8 @@ public static partial class Audio
         return list;
     }
 
+    public static bool OutputsChanged(IReadOnlyList<AudioDevice> shown, IReadOnlyList<AudioDevice> now) => !shown.SequenceEqual(now);
+
     public static bool SetOutput(string id)
     {
         try

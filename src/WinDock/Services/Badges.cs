@@ -11,6 +11,7 @@ public static partial class Badges
 
     static readonly string Database = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Notifications\wpndatabase.db");
     static DispatcherTimer? poll;
+    static bool reading;
 
     public static IReadOnlyDictionary<string, int> Current { get; private set; } = new Dictionary<string, int>();
 
@@ -21,13 +22,21 @@ public static partial class Badges
         if (poll is not null || !File.Exists(Database)) return;
         Current = Read() ?? Current;
         poll = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
-        poll.Tick += (_, _) =>
+        poll.Tick += (_, _) => _ = Refresh(Read);
+        poll.Start();
+    }
+
+    public static async Task Refresh(Func<IReadOnlyDictionary<string, int>?> read)
+    {
+        if (reading) return;
+        reading = true;
+        try
         {
-            if (Read() is not { } next || Same(next, Current)) return;
+            if (await Task.Run(read) is not { } next || Same(next, Current)) return;
             Current = next;
             Changed?.Invoke();
-        };
-        poll.Start();
+        }
+        finally { reading = false; }
     }
 
     static bool Same(IReadOnlyDictionary<string, int> a, IReadOnlyDictionary<string, int> b) =>

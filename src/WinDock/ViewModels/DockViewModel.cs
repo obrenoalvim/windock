@@ -12,6 +12,8 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 {
     public const int IconPixels = 128;
 
+    static readonly NoticeSound sound = new(() => SystemSounds.Exclamation.Play());
+
     readonly MainViewModel main;
     readonly ShellGuard shell;
     readonly WindowTracker tracker;
@@ -21,8 +23,8 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     readonly Dictionary<string, WidgetTile> widgets = [];
     readonly DispatcherTimer tick = new();
     readonly HashSet<WidgetTile> lastShown = [];
-    bool wakePending;
-    DateTime systemDue;
+    bool wakePending, listening, awaking, measuring;
+    DateTime systemDue, ticked;
     readonly DispatcherTimer persist = new() { Interval = TimeSpan.FromMilliseconds(700) };
     readonly DispatcherTimer musicGrace = new() { Interval = TimeSpan.FromSeconds(3) };
     readonly HashSet<PresetViewModel> dirty = [];
@@ -48,9 +50,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         activeId = Active?.Id;
         if (owner) tracker.ActiveEnvironment = activeId;
         tracker.Changed += Rebuild;
+        tracker.Changed += OnArrivals;
+        if (owner)
+        {
+            main.OpenWindows = () => tracker.OpenWindows;
+            tracker.Changed += main.Evaluate;
+        }
         tracker.Reshaped += OnReshaped;
         main.PropertyChanged += OnMain;
         main.PresetChanged += OnPreset;
+        main.Flushing += Persist;
         main.Presets.CollectionChanged += OnPresets;
         main.Dock.Changed += OnOption;
         Loc.Instance.PropertyChanged += OnLanguage;
@@ -72,6 +81,10 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<DockTile> Tiles { get; } = [];
+    public EnvironmentOpener Opener { get; } = new();
+    static readonly TimeSpan EnterGrace = TimeSpan.FromSeconds(3), LaunchGrace = TimeSpan.FromMinutes(1);
+    readonly ArrivalQueue arrivals = new();
+    readonly List<MovedWindow> arranged = [];
     public MainViewModel Main => main;
     public DockOptions Options => main.Dock;
     public WindowTracker Tracker => tracker;
@@ -128,6 +141,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     {
         if (p == main.Always) always = [];
         if (p == Active || p == main.Always) Rebuild();
+        else KeepMetering();
+    }
+
+    void KeepMetering()
+    {
+        var metering = main.Presets.Any(p => p.Model.ShownWidgets.Any(w => w.Kind == WidgetSpec.Usage));
+        if (metering == measuring) return;
+        measuring = metering;
+        if (measuring) UsageMeter.Shared.Hold();
+        else UsageMeter.Shared.Release();
     }
 
     void OnPresets(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => Rebuild();
@@ -169,7 +192,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     {
         if (owner && main.Active?.Id is var mainId && mainId != tracker.ActiveEnvironment)
         {
-            if (Options.FollowWindows) tracker.SwitchEnvironment(tracker.ActiveEnvironment, mainId, IsShared);
+            if (Options.FollowWindows) tracker.SwitchEnvironment(tracker.ActiveEnvironment, mainId, w => IsShared(w) || OpensActive(w));
             else tracker.ActiveEnvironment = mainId;
             if (Options.FollowWindows) shell.SetHiddenWindows(tracker.HiddenHandles);
         }
@@ -184,6 +207,44 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Active));
         Rebuild();
         Switched?.Invoke();
+        if (owner || to != main.Active?.Id) ArrangeOnEnter();
+    }
+
+    void ArrangeOnEnter()
+    {
+        ForgetArranged();
+        if (Active?.Model is not { Places: { } places } env
+            || !WindowPlaces.ShouldArrange(env.PlaceOnEnter, WindowPlaces.FullscreenInFront(), places.Count)) return;
+        var until = DateTime.UtcNow + EnterGrace;
+        foreach (var pin in PinGroups.Flatten(env.Items).Where(p => !p.Separator)) arrivals.Expect(pin, places, until);
+        OnArrivals();
+    }
+
+    public void ExpectWindows(AppTile app)
+    {
+        if (app.Pin is { } pin && Active?.Model.Places is { } places) arrivals.Expect(pin, places, DateTime.UtcNow + LaunchGrace);
+    }
+
+    public void ForgetArranged()
+    {
+        arrivals.Clear();
+        arranged.Clear();
+    }
+
+    void OnArrivals()
+    {
+        if (arrivals.Empty) return;
+        var arrived = arrivals.Arrived(PinGroups.Flatten(main.Always.Model.Items.Concat(Active?.Model.Items ?? [])), tracker.Windows, DateTime.UtcNow);
+        if (arrived.Count == 0) return;
+        if (!WindowPlaces.ShouldArrange(true, WindowPlaces.FullscreenInFront(), arrived.Count))
+        {
+            arrivals.Clear();
+            return;
+        }
+        var moved = arrived.SelectMany(a => WindowPlaces.Arrange([a.Pin], [a.Place], [a.Window])).ToList();
+        if (moved.Count == 0) return;
+        arranged.AddRange(moved);
+        main.ReportArranged(arranged.ToList());
     }
 
     public async Task SwitchByAsync(int delta)
@@ -236,9 +297,12 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     bool MusicHidden =>MediaSessions.Shared.Current is null && !musicGrace.IsEnabled;
 
+    bool OpensActive(AppWindow w) => main.Active is { } active && ProgramTrigger.Opens(active.Model, w.Exe);
+
     bool IsShared(AppWindow w)
     {
-        if (always.Count != main.Always.Model.Items.Count) always = main.Always.Model.Items.Select(p => AppMatch.For(p)).ToList();
+        var pins = PinGroups.Flatten(main.Always.Model.Items);
+        if (always.Count != pins.Count) always = pins.Select(p => AppMatch.For(p)).ToList();
         return always.Any(m => m.Matches(w));
     }
 
@@ -258,14 +322,34 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
         var pinned = new List<AppTile>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pin in main.Always.Model.Items.Concat(Active?.Model.Items ?? []))
+        var members = new Dictionary<PinItem, List<PinItem>>(ReferenceEqualityComparer.Instance);
+        bool Show(PinItem p)
         {
-            if (!pin.Exists) continue;
-            var key = KeyOf(pin);
-            if (!seen.Add(key)) continue;
-            pinned.Add(Pinned(key, pin));
+            if (p.Group is not { } all) return p.Exists && seen.Add(KeyOf(p));
+            members[p] = all.Where(m => m.Exists && seen.Add(KeyOf(m))).ToList();
+            return members[p].Count > 0;
         }
-        desired.AddRange(pinned);
+        var pins = PinBuilder.Shown(main.Always.Model.Items.Concat(Active?.Model.Items ?? []), Show);
+        var groups = new List<GroupTile>();
+        for (var at = 0; at < pins.Count; at++)
+        {
+            if (pins[at].Separator)
+            {
+                desired.Add(Divider(at, pins[at]));
+                continue;
+            }
+            if (pins[at].Group is not null)
+            {
+                var group = GroupFor(at, pins[at], members[pins[at]].Select(m => Pinned(KeyOf(m), m)).ToList());
+                groups.Add(group);
+                pinned.AddRange(group.Members);
+                desired.Add(group);
+                continue;
+            }
+            var tile = Pinned(KeyOf(pins[at]), pins[at]);
+            pinned.Add(tile);
+            desired.Add(tile);
+        }
 
         var assigned = pinned.ToDictionary(t => t, _ => new List<AppWindow>());
         var loose = new List<(string Key, List<AppWindow> Windows)>();
@@ -294,6 +378,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             tile.IsFocused = list.Any(w => w.Handle == foreground);
             if (!tile.IsFolder) tile.Badge = BadgeOf(tile);
         }
+        foreach (var group in groups) group.Fill(group.Members);
 
         var env = Active;
         var count = new Dictionary<string, int>();
@@ -301,9 +386,27 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             .Select(w => Widget(env?.Id ?? "", count[w.Spec.Kind] = count.GetValueOrDefault(w.Spec.Kind) + 1, w.Spec))
             .Where(w => !(w is MusicWidget && MusicHidden) && !(w is Cs2Widget { Active: false }))
             .ToList();
+        KeepAlerting(env?.Id);
         if (shown.Count > 0) desired.Add(Get("sep:widgets", () => new SeparatorTile("sep:widgets")));
         desired.AddRange(shown);
         var resized = shown.Count(w => w.TakeResize()) > 0;
+        var clipping = shown.Any(w => w is ClipboardWidget);
+        if (clipping != listening)
+        {
+            listening = clipping;
+            if (clipping) ClipHistory.Shared.Hold();
+            else ClipHistory.Shared.Release();
+        }
+
+        var keepsAwake = shown.Any(w => w is KeepAwakeWidget);
+        if (keepsAwake != awaking)
+        {
+            awaking = keepsAwake;
+            if (awaking) KeepAwake.Shared.Hold();
+            else KeepAwake.Shared.Release();
+        }
+
+        KeepMetering();
 
         if (SystemVisible)
         {
@@ -311,8 +414,8 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             desired.Add(system);
         }
 
-        var theme = DockTheme.Find(Options.Theme);
-        foreach (var tile in desired.OfType<AppTile>()) tile.Restyle(Options.IconStyle, theme, env?.Model.Accent ?? "#FFB547");
+        var theme = DockTheme.Find(Options.Theme, Options.Custom);
+        foreach (var tile in desired.OfType<AppTile>().Concat(groups.SelectMany(g => g.Members))) tile.Restyle(Options.IconStyle, theme, env?.Model.Accent ?? "#FFB547");
 
         Sync(desired);
         if (resized) Options.Retemplate();
@@ -370,7 +473,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         }
 
         var keep = desired.Select(t => t.Key).ToHashSet();
-        var live = main.Always.Model.Items.Concat(main.Presets.SelectMany(p => p.Model.Items)).ToHashSet(ReferenceEqualityComparer.Instance);
+        var live = PinGroups.Flatten(main.Always.Model.Items.Concat(main.Presets.SelectMany(p => p.Model.Items))).ToHashSet(ReferenceEqualityComparer.Instance);
         foreach (var gone in cache.Where(p => !keep.Contains(p.Key) && (p.Key.StartsWith("run:") || p.Value is AppTile { Pin: { } pin } && !live.Contains(pin))).ToList())
         {
             cache.Remove(gone.Key);
@@ -385,9 +488,32 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         return tile;
     }
 
+    SeparatorTile Divider(int at, PinItem pin)
+    {
+        var key = "sep:pin:" + at;
+        if (cache.TryGetValue(key, out var hit) && hit is SeparatorTile { Pin: var known } tile && ReferenceEquals(known, pin)) return tile;
+        var fresh = new SeparatorTile(key, pin);
+        cache[key] = fresh;
+        return fresh;
+    }
+
+    GroupTile GroupFor(int at, PinItem pin, List<AppTile> members)
+    {
+        var key = "grp:" + at;
+        if (cache.TryGetValue(key, out var hit) && hit is GroupTile { Pin: var known } tile && ReferenceEquals(known, pin))
+        {
+            tile.Fill(members);
+            return tile;
+        }
+        var fresh = new GroupTile(key, pin);
+        fresh.Fill(members);
+        cache[key] = fresh;
+        return fresh;
+    }
+
     AppTile Pinned(string key, PinItem pin)
     {
-        if (cache.TryGetValue(key, out var hit) && hit is AppTile { Pin: var known } tile && ReferenceEquals(known, pin)) return tile;
+        if (cache.TryGetValue(key, out var hit) && hit is AppTile { Pin: var known } tile && ReferenceEquals(known, pin) && tile.Name == pin.Name && tile.PinIcon == pin.CustomIcon) return tile;
         (hit as IDisposable)?.Dispose();
         var fresh = PinTile(key, pin);
         cache[key] = fresh;
@@ -401,13 +527,37 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         else
         {
             widgets[key] = w = WidgetTile.Create(key, spec);
-            w.Alert += Alert;
+            w.Alert += text => Announce(text, false);
+            w.Confirmed += text => Announce(text, true);
             w.Woke += _ => Wake();
             w.Edited += OnEdited;
+            if (w is IntervalWidget interval) interval.Chimed += () => sound.Ring(main.Dock.Sound, false, DateTime.Now);
             w.Tick(DateTime.Now);
             w.RefreshFace();
         }
         return w;
+    }
+
+    public static IEnumerable<(string Env, int Nth, WidgetSpec Spec)> Alerting(IEnumerable<Preset> presets) =>
+        presets.SelectMany(p => (p.Widgets ?? [])
+            .Where(w => w.Kind is WidgetSpec.Reminders or WidgetSpec.Timer or WidgetSpec.Interval)
+            .GroupBy(w => w.Kind)
+            .SelectMany(kind => kind.Select((spec, i) => (p.Id, i + 1, spec))));
+
+    void KeepAlerting(string? env)
+    {
+        var live = new HashSet<WidgetSpec>(ReferenceEqualityComparer.Instance);
+        foreach (var (id, nth, spec) in Alerting(main.Presets.Select(p => p.Model)))
+        {
+            live.Add(spec);
+            if (!owner || id == env) continue;
+            if (!widgets.TryGetValue($"widget:{id}:{spec.Kind}:{nth}", out var known) || !ReferenceEquals(known.Spec, spec)) Widget(id, nth, spec);
+        }
+        foreach (var gone in widgets.Where(w => w.Value is ReminderWidget or TimerWidget or IntervalWidget && !live.Contains(w.Value.Spec)).ToList())
+        {
+            gone.Value.Dispose();
+            widgets.Remove(gone.Key);
+        }
     }
 
     public int? Neighbor(WidgetTile widget, int delta)
@@ -456,9 +606,25 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         dirty.Clear();
     }
 
-    void Alert(string text)
+    public void ReportPower(PowerEvent result)
     {
-        SystemSounds.Exclamation.Play();
+        if (result == PowerEvent.Warn && !Power.BusyFullScreen())
+        {
+            sound.Ring(main.Dock.Sound, false, DateTime.Now);
+            return;
+        }
+        Announce(Loc.T(result switch
+        {
+            PowerEvent.Warn => "powerWarn",
+            PowerEvent.Missed => "powerMissed",
+            PowerEvent.Postponed => "powerPostponed",
+            _ => "powerRefused"
+        }), false);
+    }
+
+    void Announce(string text, bool confirmation)
+    {
+        sound.Ring(main.Dock.Sound, confirmation, DateTime.Now);
         main.Notify(text);
     }
 
@@ -491,19 +657,22 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         catch (FileNotFoundException) { return Path.GetFileNameWithoutExtension(exe); }
     }
 
-    static string KeyOf(PinItem pin) =>
-        "pin:" + (pin.IsRaw || pin.IsLauncher ? pin.AppId ?? pin.Name : pin.ResolvedTarget ?? pin.Name).ToLowerInvariant();
+    static string KeyOf(PinItem pin) => "pin:" + pin.Identity;
+
+    public static bool Overdue(DateTime now, DateTime due, DateTime last) => now >= due || now < last;
 
     void Tick(bool all = false)
     {
         var now = DateTime.Now;
+        var last = ticked;
+        ticked = now;
         var shown = Options.Enabled && !offScreen ? Tiles.OfType<WidgetTile>().ToHashSet() : [];
         var next = DateTime.MaxValue;
         foreach (var w in widgets.Values.ToList())
         {
             var visible = shown.Contains(w);
             if (!w.KeepsTime && !visible) continue;
-            if (all || now >= w.DueAt || visible && !lastShown.Contains(w))
+            if (all || Overdue(now, w.DueAt, last) || visible && !lastShown.Contains(w))
             {
                 w.Tick(now);
                 w.DueAt = w.Due(now);
@@ -516,7 +685,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
         if (SystemVisible && !offScreen)
         {
-            if (all || now >= systemDue)
+            if (all || Overdue(now, systemDue, last))
             {
                 system.Tick(now);
                 systemDue = system.Due(now);
@@ -527,12 +696,12 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
         if (owner)
         {
-            if (shell.TaskbarHidden && now >= nextEnforce)
+            if (shell.TaskbarHidden && Overdue(now, nextEnforce, last))
             {
                 nextEnforce = now.AddSeconds(30);
                 shell.Enforce();
             }
-            if (now >= nextTaskbarCheck)
+            if (Overdue(now, nextTaskbarCheck, last))
             {
                 nextTaskbarCheck = now.AddSeconds(10);
                 var hides = ShellGuard.TaskbarAutoHides();
@@ -564,32 +733,122 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
                 AppId = id,
                 Icon = IconFiles.FromParsingName("store-" + id, @"shell:AppsFolder\" + id)
             }
-            : tile.Exe is { } exe ? new PinItem { Name = tile.Name, Target = exe } : null;
+            : tile.Exe is { } exe ? WebApp(tile, exe) ?? new PinItem { Name = tile.Name, Target = exe } : null;
         if (item is null) return;
         var target = everywhere ? main.Always : Active;
         if (target is not null) main.AddPrograms(target, [item]);
     }
 
+    static PinItem? WebApp(AppTile tile, string browser) =>
+        tile.Windows.Count > 0 && ShellLinks.WindowRelaunch(tile.Windows[0].Handle) is { } relaunch
+            ? WebApps.Pin(browser, relaunch, tile.Name, PinBuilder.LibraryDir)
+            : null;
+
     public Action? Unpin(AppTile tile, bool everywhere)
     {
         var target = everywhere ? main.Always : Active;
-        if (target?.Pins.FirstOrDefault(p => KeyOf(p.Model) == tile.Key) is not { } pin) return null;
-        var at = target.Pins.IndexOf(pin);
-        pin.RemoveCommand.Execute(null);
-        return () => target.InsertItem(pin.Model, at);
+        if (target is null || Find(target, tile) is not { } item) return null;
+        if (item.Group is { } members)
+        {
+            var member = members.First(m => KeyOf(m) == tile.Key);
+            var restore = PinGroups.Snapshot(target.Model.Items, target.ReplaceItems);
+            var next = PinGroups.Leave(target.Model.Items, item, member)!;
+            next.Remove(member);
+            target.ReplaceItems(next);
+            return restore;
+        }
+        if (target.PinOf(item) is not { } pin) return null;
+        var back = target.Detach(pin);
+        return () => { if (Find(target, tile) is null) back(); };
     }
 
-    public void Move(AppTile tile, AppTile? before)
+    public static IEnumerable<AppTile> Apps(IEnumerable<DockTile> tiles) =>
+        tiles.SelectMany(t => t is GroupTile group ? group.Members : t is AppTile app ? [app] : Enumerable.Empty<AppTile>());
+
+    public static AppTile? NthApp(IEnumerable<DockTile> tiles, int n) => Apps(tiles).Skip(n - 1).FirstOrDefault();
+
+    public static DockTile Holder(IEnumerable<DockTile> tiles, AppTile app) =>
+        tiles.FirstOrDefault(t => t is GroupTile group && group.Members.Contains(app)) ?? app;
+
+    public void SeparatorAfter(AppTile tile)
     {
         var group = IsAlwaysPinned(tile) ? main.Always : Active;
         if (group is null || Find(group, tile) is not { } item) return;
-        var next = before is null ? null : Find(group, before);
+        group.InsertItem(new PinItem { Separator = true }, group.Model.Items.IndexOf(item) + 1);
+    }
+
+    public Action? RemoveSeparator(PinItem separator)
+    {
+        foreach (var group in new[] { main.Always }.Concat(main.Presets))
+        {
+            if (group.PinOf(separator) is not { } pin) continue;
+            return group.Detach(pin);
+        }
+        return null;
+    }
+
+    public bool CanGroupWithNext(AppTile tile)
+    {
+        var group = IsAlwaysPinned(tile) ? main.Always : Active;
+        return group is not null && Find(group, tile) is { } item && PinGroups.CanJoin(group.Model.Items, group.Model.Items.IndexOf(item));
+    }
+
+    public Action? GroupWithNext(AppTile tile)
+    {
+        var group = IsAlwaysPinned(tile) ? main.Always : Active;
+        if (group is null || Find(group, tile) is not { } item || !PinGroups.CanJoin(group.Model.Items, group.Model.Items.IndexOf(item))) return null;
+        var back = PinGroups.Snapshot(group.Model.Items, group.ReplaceItems);
+        group.ReplaceItems(PinGroups.Join(group.Model.Items, group.Model.Items.IndexOf(item)));
+        return back;
+    }
+
+    public Action? LeaveGroup(AppTile member)
+    {
+        if (member.Pin is not { } pin) return null;
+        foreach (var group in new[] { main.Always }.Concat(main.Presets))
+        {
+            if (group.Model.Items.FirstOrDefault(g => g.Group?.Contains(pin) == true) is not { } owner) continue;
+            var back = PinGroups.Snapshot(group.Model.Items, group.ReplaceItems);
+            if (PinGroups.Leave(group.Model.Items, owner, pin) is not { } next) return null;
+            group.ReplaceItems(next);
+            return back;
+        }
+        return null;
+    }
+
+    public Action? Ungroup(GroupTile tile)
+    {
+        foreach (var group in new[] { main.Always }.Concat(main.Presets))
+        {
+            if (!group.Model.Items.Contains(tile.Pin)) continue;
+            if (PinGroups.Ungroup(group.Model.Items, tile.Pin) is not { } next) return null;
+            var back = PinGroups.Snapshot(group.Model.Items, group.ReplaceItems);
+            group.ReplaceItems(next);
+            return back;
+        }
+        return null;
+    }
+
+    public void Move(DockTile tile, DockTile? before)
+    {
+        var always = ItemOf(main.Always, tile) is not null;
+        var group = always ? main.Always : Active;
+        if (group is null || ItemOf(group, tile) is not { } item) return;
+        var next = before is null || ItemOf(main.Always, before) is not null != always ? null : ItemOf(group, before);
         group.Place(item, next, atStart: before is not null && next is null && group != main.Always);
     }
 
-    static PinItem? Find(PresetViewModel group, AppTile tile) => group.Model.Items.FirstOrDefault(p => KeyOf(p) == tile.Key);
+    static PinItem? ItemOf(PresetViewModel group, DockTile tile) => tile switch
+    {
+        GroupTile { Pin: var pin } => group.Model.Items.FirstOrDefault(p => ReferenceEquals(p, pin)),
+        AppTile app => Find(group, app),
+        _ => null
+    };
 
-    public bool IsAlwaysPinned(AppTile tile) => main.Always.Model.Items.Any(p => KeyOf(p) == tile.Key);
+    static PinItem? Find(PresetViewModel group, AppTile tile) =>
+        group.Model.Items.FirstOrDefault(p => p.Group is { } members ? members.Any(m => KeyOf(m) == tile.Key) : KeyOf(p) == tile.Key);
+
+    public bool IsAlwaysPinned(AppTile tile) => Find(main.Always, tile) is not null;
 
     public void Dispose()
     {
@@ -597,17 +856,25 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         tick.Stop();
         musicGrace.Stop();
         system.Woke -= Wake;
+        system.Dispose();
+        foreach (var widget in widgets.Values) widget.Dispose();
         if (owner) tracker.TaskbarShown -= OnTaskbarShown;
         MediaSessions.Shared.Changed -= OnMedia;
         Cs2Gsi.Shared.Changed -= OnCs2;
         Badges.Changed -= Rebuild;
         tracker.Changed -= Rebuild;
+        tracker.Changed -= OnArrivals;
+        if (owner) tracker.Changed -= main.Evaluate;
         tracker.Reshaped -= OnReshaped;
         main.PropertyChanged -= OnMain;
         main.PresetChanged -= OnPreset;
+        main.Flushing -= Persist;
         main.Presets.CollectionChanged -= OnPresets;
         main.Dock.Changed -= OnOption;
         Loc.Instance.PropertyChanged -= OnLanguage;
+        if (listening) ClipHistory.Shared.Release();
+        if (awaking) KeepAwake.Shared.Release();
+        if (measuring) UsageMeter.Shared.Release();
         if (owner) tracker.Dispose();
         foreach (var d in cache.Values.OfType<IDisposable>()) d.Dispose();
     }

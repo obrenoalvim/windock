@@ -9,12 +9,12 @@ public sealed record BatteryState(bool Present, int Percent, bool Charging, Time
 
 public sealed class NetworkMeter
 {
-    long lastDown = -1, lastUp = -1;
+    readonly Dictionary<string, (long Down, long Up)> last = [];
     DateTime lastAt;
 
     public (double Down, double Up) Sample(DateTime now)
     {
-        long down = 0, up = 0;
+        var counters = new Dictionary<string, (long Down, long Up)>();
         try
         {
             foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
@@ -22,18 +22,29 @@ public sealed class NetworkMeter
                 if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
                 if (n.GetIPProperties().GatewayAddresses.Count == 0) continue;
                 var stats = n.GetIPStatistics();
-                down += stats.BytesReceived;
-                up += stats.BytesSent;
+                counters[n.Id] = (stats.BytesReceived, stats.BytesSent);
             }
         }
         catch (NetworkInformationException) { return (0, 0); }
+        return Sample(now, counters);
+    }
 
+    public (double Down, double Up) Sample(DateTime now, IReadOnlyDictionary<string, (long Down, long Up)> counters)
+    {
         var seconds = (now - lastAt).TotalSeconds;
-        var rates = lastDown < 0 || seconds <= 0 || seconds > 5 ? (0.0, 0.0) : (Math.Max(0, down - lastDown) / seconds, Math.Max(0, up - lastUp) / seconds);
-        lastDown = down;
-        lastUp = up;
+        var fresh = seconds > 0 && seconds <= 5;
+        var (down, up) = (0.0, 0.0);
+        if (fresh)
+            foreach (var (id, count) in counters)
+                if (last.TryGetValue(id, out var before))
+                {
+                    down += Math.Max(0, count.Down - before.Down);
+                    up += Math.Max(0, count.Up - before.Up);
+                }
+        last.Clear();
+        foreach (var (id, count) in counters) last[id] = count;
         lastAt = now;
-        return rates;
+        return fresh ? (down / seconds, up / seconds) : (0, 0);
     }
 
     public static string Rate(double bytesPerSecond)

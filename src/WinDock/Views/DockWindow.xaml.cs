@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -17,8 +19,9 @@ namespace WinDock.Views;
 
 public partial class DockWindow : Window
 {
-    const int BottomGap = 6;
-    const int AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3, AbeBottom = 3, AbnPosChanged = 1;
+    const int EdgeGap = 6;
+    const int SideRoom = 300;
+    const int AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3, AbeLeft = 0, AbeTop = 1, AbeRight = 2, AbeBottom = 3, AbnPosChanged = 1;
     const int WmDisplayChange = 0x7E;
 
     static readonly Color Amber = Color.FromRgb(0xFF, 0xB5, 0x47);
@@ -38,6 +41,7 @@ public partial class DockWindow : Window
     nint hwnd;
     int taskbarCreated, appBarMessage, shellHook;
     bool appBar;
+    DockEdge appBarEdge;
     Native.Rect? reserved;
     bool fullscreen, concealed, menuOpen;
     int away, peekAway, revealOrder;
@@ -61,6 +65,10 @@ public partial class DockWindow : Window
     const int MaxNags = 5;
     int nags;
     AppTile? springApp;
+    bool keyboard;
+    DockTile? keyTile;
+    nint returnTo;
+    FrameworkElement? menuAnchor;
 
     public DockWindow(DockViewModel vm, Action openSettings, string screenName)
     {
@@ -69,7 +77,9 @@ public partial class DockWindow : Window
         this.screenName = screenName;
         InitializeComponent();
         colorful = WidgetLooks.Keys.ToDictionary(k => k, k => Resources[k]);
-        ((FaceSelector)Resources["Faces"]).On = vm.Options.CompactWidgets;
+        var selector = (FaceSelector)Resources["Faces"];
+        selector.On = vm.Options.CompactWidgets;
+        selector.Vertical = Vertical;
         DataContext = vm;
 
         glow = new RadialGradientBrush
@@ -83,6 +93,7 @@ public partial class DockWindow : Window
 
         vm.Layout += OnLayout;
         vm.Switched += OnSwitched;
+        vm.Main.Arranged += OnArranged;
         vm.Options.Changed += OnOption;
         vm.Tracker.Changed += CheckFullscreen;
         vm.Tracker.Reshaped += CheckFullscreen;
@@ -106,6 +117,15 @@ public partial class DockWindow : Window
             spring.Stop();
             if (springApp is { IsRunning: true } app) WindowTracker.Activate(app.Windows[0].Handle);
         };
+        Deactivated += (_, _) =>
+        {
+            if (!menuOpen) Leave(restore: false);
+        };
+        Activated += (_, _) =>
+        {
+            if (keyboard) FocusRing.Focus();
+        };
+        PreviewKeyDown += OnKeyboardKey;
         DragOver += OnDragOver;
         DragLeave += (_, _) =>
         {
@@ -135,8 +155,40 @@ public partial class DockWindow : Window
 
     double IconSize => Math.Round(vm.Options.IconSize * fit);
     double Gap => Math.Round(IconSize * 0.17);
-    Thickness Inset => new(Math.Round(IconSize * 0.26), Math.Round(IconSize * 0.2), Math.Round(IconSize * 0.26), Math.Round(IconSize * 0.27));
-    double BarHeight => IconSize + Inset.Top + Inset.Bottom;
+    Thickness Inset => DockGeometry.Inset(Edge, IconSize);
+    double BarHeight => IconSize + Math.Round(IconSize * 0.2) + Math.Round(IconSize * 0.27);
+    DockEdge Edge => DockGeometry.EdgeOf(vm.Options.Edge);
+    bool Vertical => DockGeometry.Vertical(Edge);
+
+    double ContentEdge()
+    {
+        if (panel is null) return DockGeometry.Inward(Edge) > 0 ? BarHeight : (Vertical ? Width : Height) - BarHeight;
+        var inner = DockGeometry.InnerSide(Edge, panel.Bar);
+        return DockGeometry.Across(Edge, panel.TranslatePoint(Vertical ? new Point(inner, 0) : new Point(0, inner), Root));
+    }
+
+    double ScreenEdge() => DockGeometry.Across(Edge, Root.PointToScreen(Vertical ? new Point(ContentEdge(), 0) : new Point(0, ContentEdge())));
+
+    Rect ContentLine() => Vertical ? new Rect(ContentEdge(), 0, 0, ActualHeight) : new Rect(0, ContentEdge(), ActualWidth, 0);
+
+    void PlaceBeside(FrameworkElement overlay, Rect target, double gap) => PlaceBeside(Edge, overlay, target, gap);
+
+    public static void Follow(DockEdge edge, FrameworkElement overlay, Rect target, double gap)
+    {
+        if (overlay.Visibility == Visibility.Visible) PlaceBeside(edge, overlay, target, gap);
+    }
+
+    static void PlaceBeside(DockEdge edge, FrameworkElement overlay, Rect target, double gap)
+    {
+        overlay.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var at = DockGeometry.Beside(edge, target, overlay.DesiredSize, gap);
+        Canvas.SetLeft(overlay, Math.Round(at.X));
+        Canvas.SetTop(overlay, Math.Round(at.Y));
+    }
+
+    static Native.Rect ToNative(System.Drawing.Rectangle r) => new() { Left = r.Left, Top = r.Top, Right = r.Right, Bottom = r.Bottom };
+
+    static System.Drawing.Rectangle ToRectangle(Native.Rect r) => System.Drawing.Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -154,7 +206,12 @@ public partial class DockWindow : Window
     void OnPanelLoaded(object sender, RoutedEventArgs e)
     {
         panel = (LensPanel)sender;
-        panel.Arranged += (_, _) => PlaceName();
+        panel.Arranged += (_, _) =>
+        {
+            PlaceName();
+            PlaceRing();
+            if (keyboard && Position() < 0) Dispatcher.BeginInvoke(Resume, DispatcherPriority.Background);
+        };
         ApplyOptions();
     }
 
@@ -182,11 +239,24 @@ public partial class DockWindow : Window
             DockSettings.LensScale => LensMode.Scale,
             _ => LensMode.Magnify
         };
+        var moved = panel.Edge != Edge;
+        panel.Edge = Edge;
+        Strip.Margin = DockGeometry.Margin(Edge, EdgeGap);
+        NameText.MaxWidth = ToastText.MaxWidth = Vertical ? SideRoom - 110 : double.PositiveInfinity;
+        NameText.TextTrimming = ToastText.TextTrimming = TextTrimming.CharacterEllipsis;
+        var faces = (FaceSelector)Resources["Faces"];
+        if (faces.Vertical != Vertical)
+        {
+            faces.Vertical = Vertical;
+            Retemplate(faces);
+        }
         ApplyTheme();
+        if (appBar && appBarEdge != Edge) Reserve(false);
         Reserve(o.Reserve && !o.AutoHide);
         ApplyShell();
-        if (!o.AutoHide && concealed) Reveal();
+        if ((moved || !o.AutoHide) && concealed) Reveal();
         if (o.AutoHide) poll.Start();
+        if (moved) Dispatcher.BeginInvoke(Resize, DispatcherPriority.Loaded);
         Resize();
     }
 
@@ -201,11 +271,16 @@ public partial class DockWindow : Window
         if (panel is null) return;
         var theme = Theme;
         var dark = theme.Dark;
+        glow.Center = DockGeometry.Glow(Edge);
+        glow.GradientOrigin = glow.Center;
+        (glow.RadiusX, glow.RadiusY) = Vertical ? (1.3, 0.55) : (0.55, 1.3);
         panel.BarBrush = Gradient(theme.BarTop, theme.BarBottom);
         panel.BarStroke = theme.Stroke is { } stroke ? Brush(stroke) : null;
         panel.StrokeWidth = theme.StrokeWidth;
         panel.ShadowBrush = theme.Shadow is { } shadow ? Brush(shadow) : null;
-        panel.IndicatorBrush = Brush(theme.Indicator ?? (dark ? "#E6FFFFFF" : "#B3000000"));
+        var indicator = Brush(theme.Indicator ?? (dark ? "#E6FFFFFF" : "#B3000000"));
+        panel.IndicatorBrush = indicator;
+        FocusRing.BorderBrush = indicator;
         panel.FocusBrush = accent;
         panel.GlowBrush = glow;
         Resources["DockLine"] = Brush(theme.Line);
@@ -245,9 +320,7 @@ public partial class DockWindow : Window
         {
             var faces = (FaceSelector)Resources["Faces"];
             faces.On = vm.Options.CompactWidgets;
-            Strip.ItemTemplateSelector = null;
-            Strip.ItemTemplateSelector = faces;
-            Dispatcher.BeginInvoke(Resize, DispatcherPriority.Loaded);
+            Retemplate(faces);
             return;
         }
         if (name is nameof(DockOptions.Enabled) or nameof(DockOptions.AllScreens) or nameof(DockOptions.Screen)
@@ -255,13 +328,20 @@ public partial class DockWindow : Window
         ApplyOptions();
     }
 
+    void Retemplate(FaceSelector faces)
+    {
+        Strip.ItemTemplateSelector = null;
+        Strip.ItemTemplateSelector = faces;
+        Dispatcher.BeginInvoke(Resize, DispatcherPriority.Loaded);
+    }
+
     void Resize()
     {
         if (panel is null) return;
         var screen = TargetScreen();
-        var room = screen.Bounds.Width / ScaleOf(screen);
+        var room = (Vertical ? screen.Bounds.Height : screen.Bounds.Width) / ScaleOf(screen);
         var allowance = LensMath.Allowance(vm.Options.Magnification, panel.Radius, IconSize);
-        var target = Math.Clamp(fit * (room - 2 * allowance - 60) / Math.Max(1, panel.BaseWidth), 0.45, 1);
+        var target = Math.Clamp(fit * (room - 2 * allowance - 60) / Math.Max(1, panel.BaseLength), 0.45, 1);
         if (Math.Abs(target - fit) > 0.03)
         {
             fit = target;
@@ -271,10 +351,12 @@ public partial class DockWindow : Window
         }
 
         var headroom = IconSize * (vm.Options.Magnification - 1) + 48;
-        Height = Math.Ceiling(headroom + BarHeight + BottomGap);
-        Width = Math.Ceiling(Math.Max(360, panel.BaseWidth + 2 * allowance + 60));
+        var thickness = Math.Ceiling(headroom + BarHeight + EdgeGap);
+        var length = Math.Ceiling(Math.Max(360, panel.BaseLength + 2 * allowance + 60));
+        (Width, Height) = Vertical ? (thickness + SideRoom, Math.Min(length, Math.Floor(room))) : (length, thickness);
         if (appBar) SetBarPos();
         Place();
+        Dispatcher.BeginInvoke(() => Follow(Edge, Toast, ContentLine(), 10), DispatcherPriority.Loaded);
     }
 
     Forms.Screen TargetScreen() =>
@@ -288,11 +370,9 @@ public partial class DockWindow : Window
         if (hwnd == 0) return;
         var screen = TargetScreen();
         var scale = ScaleOf(screen);
-        var w = (int)Math.Round(Width * scale);
-        var h = (int)Math.Round(Height * scale);
-        var bottom = reserved?.Bottom ?? screen.WorkingArea.Bottom;
-        var x = screen.Bounds.Left + (screen.Bounds.Width - w) / 2;
-        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, bottom - h, w, h, Native.SWP_NOACTIVATE);
+        var side = DockGeometry.ScreenSide(Edge, reserved is { } r ? ToRectangle(r) : screen.WorkingArea);
+        var at = DockGeometry.Window(Edge, screen.Bounds, side, Width, Height, scale);
+        Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, at.X, at.Y, at.Width, at.Height, Native.SWP_NOACTIVATE);
     }
 
     void Reserve(bool on)
@@ -304,6 +384,7 @@ public partial class DockWindow : Window
             data.CallbackMessage = appBarMessage;
             Native.SHAppBarMessage(AbmNew, ref data);
             appBar = true;
+            appBarEdge = Edge;
         }
         else if (!on && appBar)
         {
@@ -319,13 +400,13 @@ public partial class DockWindow : Window
     void SetBarPos(bool force = false)
     {
         var screen = TargetScreen();
-        var height = (int)Math.Ceiling((BarHeight + BottomGap) * ScaleOf(screen));
-        if (!force && reserved is { } r && r.Height == height && r.Left == screen.Bounds.Left && r.Right == screen.Bounds.Right) return;
+        var height = DockGeometry.AppBarHeight(BarHeight, EdgeGap, ScaleOf(screen));
+        if (!force && reserved is { } r && DockGeometry.AppBarFits(Edge, ToRectangle(r), screen.Bounds, height)) return;
         var data = BarData();
-        data.Edge = AbeBottom;
-        data.Bounds = new Native.Rect { Left = screen.Bounds.Left, Right = screen.Bounds.Right, Top = screen.Bounds.Bottom - height, Bottom = screen.Bounds.Bottom };
+        data.Edge = Edge switch { DockEdge.Left => AbeLeft, DockEdge.Top => AbeTop, DockEdge.Right => AbeRight, _ => AbeBottom };
+        data.Bounds = ToNative(DockGeometry.ProposedAppBar(Edge, screen.Bounds, height));
         Native.SHAppBarMessage(AbmQueryPos, ref data);
-        data.Bounds.Top = data.Bounds.Bottom - height;
+        data.Bounds = ToNative(DockGeometry.SettledAppBar(Edge, ToRectangle(data.Bounds), height));
         Native.SHAppBarMessage(AbmSetPos, ref data);
         reserved = data.Bounds;
     }
@@ -365,7 +446,8 @@ public partial class DockWindow : Window
 
     void Nag()
     {
-        var asking = vm.Tiles.OfType<AppTile>().Where(t => t.Windows.Any(w => vm.Tracker.WantsAttention(w.Handle))).ToList();
+        var asking = DockViewModel.Apps(vm.Tiles).Where(t => t.Windows.Any(w => vm.Tracker.WantsAttention(w.Handle)))
+            .Select(t => DockViewModel.Holder(vm.Tiles, t)).Distinct().ToList();
         if (asking.Count == 0 || nags++ >= MaxNags)
         {
             nag.Stop();
@@ -387,7 +469,7 @@ public partial class DockWindow : Window
     void OnPanelMove(object sender, MouseEventArgs e)
     {
         if (panel is null) return;
-        if (!dragging) panel.Pointer = e.GetPosition(panel).X;
+        if (!dragging) panel.Pointer = DockGeometry.Along(Edge, e.GetPosition(panel));
         if (pressed is null || pressedElement is null || e.LeftButton != MouseButtonState.Pressed) return;
         var at = e.GetPosition(Root);
         if (!dragging)
@@ -396,15 +478,15 @@ public partial class DockWindow : Window
             StartDrag();
         }
         var shift = Shift(pressedElement);
-        shift.X = at.X - pressAt.X;
-        shift.Y = Math.Min(0, at.Y - pressAt.Y);
-        var barTop = panel.TranslatePoint(new Point(0, panel.Bar.Top), Root).Y;
-        if (pressed is ShelfWidget { Count: > 0 } shelf && at.Y < barTop - IconSize * 0.5)
+        var moved = DockGeometry.Drag(Edge, at - pressAt);
+        (shift.X, shift.Y) = (moved.X, moved.Y);
+        var away = (DockGeometry.Across(Edge, at) - ContentEdge()) * DockGeometry.Inward(Edge);
+        if (pressed is ShelfWidget { Count: > 0 } shelf && away > IconSize * 0.5)
         {
             PullFromShelf(shelf, pressedElement);
             return;
         }
-        dragOut = pressed is AppTile { IsPinned: true } && at.Y < barTop - IconSize * 0.9;
+        dragOut = pressed is AppTile { IsPinned: true } && away > IconSize * 0.9;
         overBin = !dragOut && pressed is AppTile { IsFolder: false } ? BinAt(at) : null;
         var hint = dragOut ? "dropToUnpin" : overBin is not null ? "dropToUninstall" : null;
         if (hint != dragHint)
@@ -570,29 +652,34 @@ public partial class DockWindow : Window
         {
             var siblings = vm.Tiles.OfType<WidgetTile>().Where(t => t != widget);
             vm.PlaceWidget(widget, siblings.FirstOrDefault(t => Strip.ItemContainerGenerator.ContainerFromItem(t) is FrameworkElement box
-                                                              && box.TranslatePoint(new Point(box.ActualWidth / 2, 0), Root).X > point.X));
+                                                              && Past(box, point)));
             return;
         }
-        var app = (AppTile)tile;
-        if (bin is not null)
+        if (tile is AppTile app)
         {
-            Uninstall(bin, [Request(app)]);
-            return;
+            if (bin is not null)
+            {
+                Uninstall(bin, [Request(app)]);
+                return;
+            }
+            if (dragOut)
+            {
+                Unpinned(app);
+                return;
+            }
+            if (!app.IsPinned) return;
         }
-        if (dragOut)
-        {
-            Unpinned(app);
-            return;
-        }
-        if (!app.IsPinned) return;
-        var pins = vm.Tiles.OfType<AppTile>().Where(t => t.IsPinned).ToList();
-        var others = pins.Where(t => t != app).ToList();
+        var pins = vm.Tiles.Where(t => t is AppTile { IsPinned: true } or GroupTile).ToList();
+        var others = pins.Where(t => t != tile).ToList();
         var before = others.FirstOrDefault(t => Strip.ItemContainerGenerator.ContainerFromItem(t) is FrameworkElement box
-                                                && box.TranslatePoint(new Point(box.ActualWidth / 2, 0), Root).X > point.X);
-        var index = pins.IndexOf(app);
+                                                && Past(box, point));
+        var index = pins.IndexOf(tile);
         var currentNext = index + 1 < pins.Count ? pins[index + 1] : null;
-        if (before != currentNext) vm.Move(app, before);
+        if (before != currentNext) vm.Move(tile, before);
     }
+
+    bool Past(FrameworkElement box, Point point) =>
+        DockGeometry.Along(Edge, box.TranslatePoint(new Point(box.ActualWidth / 2, box.ActualHeight / 2), Root)) > DockGeometry.Along(Edge, point);
 
     UIElement Container(FrameworkElement element) => Strip.ItemContainerGenerator.ContainerFromItem(element.DataContext) as UIElement ?? element;
 
@@ -601,16 +688,18 @@ public partial class DockWindow : Window
         if (vm.Unpin(app, vm.IsAlwaysPinned(app)) is { } back) ShowToast(Loc.F("unpinned", app.Name), back);
     }
 
+    void OnArranged(int count, Action back)
+    {
+        if (panel is not null && IsVisible) ShowToast(Loc.F("placeMoved", count), back);
+    }
+
     void ShowToast(string text, Action back)
     {
         undo = back;
         ToastText.Text = text;
         UndoText.Text = Loc.T("undo");
         Toast.Visibility = Visibility.Visible;
-        Toast.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var barTop = panel is null ? Height - BarHeight : panel.TranslatePoint(new Point(0, panel.Bar.Top), Root).Y;
-        Canvas.SetLeft(Toast, Math.Round((ActualWidth - Toast.DesiredSize.Width) / 2));
-        Canvas.SetTop(Toast, Math.Round(barTop - Toast.DesiredSize.Height - 10));
+        PlaceBeside(Toast, ContentLine(), 10);
         Toast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
         toastTimer.Stop();
         toastTimer.Start();
@@ -634,7 +723,7 @@ public partial class DockWindow : Window
     void OnPanelEnter(object sender, MouseEventArgs e)
     {
         if (panel is null) return;
-        panel.Pointer = e.GetPosition(panel).X;
+        panel.Pointer = DockGeometry.Along(Edge, e.GetPosition(panel));
         panel.BeginAnimation(LensPanel.AmplitudeProperty,
             new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
     }
@@ -674,7 +763,8 @@ public partial class DockWindow : Window
         var delay = TimeSpan.FromMilliseconds(Math.Min(revealOrder++, 14) * 26);
         var shift = Shift(element);
         element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = delay, FillBehavior = FillBehavior.Stop });
-        shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(380))
+        var rise = Vertical ? -14 * DockGeometry.Inward(Edge) : 14;
+        shift.BeginAnimation(Vertical ? TranslateTransform.XProperty : TranslateTransform.YProperty, new DoubleAnimation(rise, 0, TimeSpan.FromMilliseconds(380))
         {
             BeginTime = delay,
             FillBehavior = FillBehavior.Stop,
@@ -694,13 +784,7 @@ public partial class DockWindow : Window
     {
         var element = (FrameworkElement)sender;
         hovered = element;
-        var name = element.DataContext switch
-        {
-            AppTile app => app.Name,
-            StartTile s => s.Tip,
-            HintTile h => h.Tip,
-            _ => null
-        };
+        var name = Caption(element.DataContext);
         if (preview is { IsVisible: true } p)
         {
             if (element.DataContext is AppTile { IsRunning: true, IsFolder: false } app)
@@ -740,10 +824,7 @@ public partial class DockWindow : Window
     {
         if (hovered is null || !hovered.IsLoaded || PresentationSource.FromVisual(hovered) is null) return;
         var bounds = hovered.TransformToAncestor(Root).TransformBounds(new Rect(hovered.RenderSize));
-        NameTag.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var size = NameTag.DesiredSize;
-        Canvas.SetLeft(NameTag, Math.Round(bounds.Left + bounds.Width / 2 - size.Width / 2));
-        Canvas.SetTop(NameTag, Math.Round(bounds.Top - size.Height - 8));
+        PlaceBeside(NameTag, bounds, 8);
     }
 
     void OnTileDown(object sender, MouseButtonEventArgs e)
@@ -752,7 +833,7 @@ public partial class DockWindow : Window
         var element = (FrameworkElement)sender;
         element.Opacity = 0.72;
         pressedElement = element;
-        pressed = element.DataContext switch { AppTile app when app.IsPinned || !app.IsFolder => app, WidgetTile widget => widget, _ => null };
+        pressed = element.DataContext switch { AppTile app when app.IsPinned || !app.IsFolder => app, GroupTile group => group, WidgetTile widget => widget, _ => null };
         pressAt = e.GetPosition(Root);
     }
 
@@ -767,29 +848,53 @@ public partial class DockWindow : Window
         }
         pressed = null;
         element.Opacity = 1;
+        Press(element, e.ChangedButton);
+    }
+
+    void Press(FrameworkElement element, MouseButton button)
+    {
         switch (element.DataContext)
         {
             case AppTile app:
-                OnApp(app, element, e.ChangedButton);
+                OnApp(app, element, button);
+                break;
+            case GroupTile group:
+                if (button == MouseButton.Left) OpenGroup(group, element);
+                else if (button == MouseButton.Right) GroupMenu(group);
                 break;
             case StartTile:
-                if (e.ChangedButton == MouseButton.Left) ShellGuard.Start();
-                else if (e.ChangedButton == MouseButton.Right) ShellGuard.PowerMenu();
+                if (button == MouseButton.Left) ShellGuard.Start();
+                else if (button == MouseButton.Right) ShellGuard.PowerMenu();
                 break;
             case HintTile:
-                if (e.ChangedButton == MouseButton.Left) openSettings();
+                if (button == MouseButton.Left) openSettings();
+                break;
+            case SystemTile when button == MouseButton.Left:
+                OpenTray(element);
                 break;
             case WidgetTile widget:
-                if (e.ChangedButton == MouseButton.Left && widget.HasPanel) OpenPanel(widget, element);
-                else if (e.ChangedButton == MouseButton.Left)
+                if (button == MouseButton.Left && widget is ColorPickWidget picker) ColorPickWindow.Open(picker.Pick);
+                else if (button == MouseButton.Left && widget is TextGrabWidget grab) TextGrabWindow.Open(area => _ = grab.Capture(area), grab.Fail);
+                else if (button == MouseButton.Left && widget is SearchWidget) QuickSearchPanel.Open(vm.Main);
+                else if (button == MouseButton.Left && widget.HasPanel) OpenPanel(widget, element);
+                else if (button == MouseButton.Left)
                 {
                     widget.Click(DateTime.Now);
                     widget.Poke();
                 }
-                else if (e.ChangedButton == MouseButton.Right) WidgetMenu(widget);
+                else if (button == MouseButton.Right) WidgetMenu(widget, element);
                 break;
         }
     }
+
+    static string? Caption(object? item) => item switch
+    {
+        AppTile app => app.Name,
+        GroupTile group => group.Name,
+        StartTile s => s.Tip,
+        HintTile h => h.Tip,
+        _ => null
+    };
 
     void OnApp(AppTile app, FrameworkElement element, MouseButton button)
     {
@@ -798,6 +903,11 @@ public partial class DockWindow : Window
         if (button == MouseButton.Right)
         {
             AppMenu(app, element);
+            return;
+        }
+        if (button == MouseButton.Left && ctrl && shift && app.ElevatedStart() is { } elevated)
+        {
+            RunElevated(elevated, app, element);
             return;
         }
         if (button == MouseButton.Middle || (button == MouseButton.Left && shift && !app.IsFolder))
@@ -824,16 +934,21 @@ public partial class DockWindow : Window
             Launch(app, element);
             return;
         }
-        var foreground = Native.GetAncestor(Native.GetForegroundWindow(), Native.GA_ROOTOWNER);
+        var foreground = Native.GetAncestor(keyboard ? returnTo : Native.GetForegroundWindow(), Native.GA_ROOTOWNER);
         if (windows.Count == 1)
         {
             var w = windows[0];
-            if (w.Handle == foreground && !Native.IsIconic(w.Handle)) WindowTracker.Minimize(w.Handle);
+            if (w.Handle == foreground && !Native.IsIconic(w.Handle))
+            {
+                if (keyboard) Native.SetForegroundWindow(w.Handle);
+                WindowTracker.Minimize(w.Handle);
+            }
             else WindowTracker.Activate(w.Handle);
             preview?.Hide();
             return;
         }
-        if (windows.Any(w => w.Handle == foreground)) ShowPreview(app, element);
+        if (keyboard && KeyNav.NextWindow(windows.Select(w => w.Handle), foreground) is var next and not 0) WindowTracker.Activate(next);
+        else if (windows.Any(w => w.Handle == foreground)) ShowPreview(app, element);
         else
         {
             WindowTracker.Activate(windows[0].Handle);
@@ -851,17 +966,26 @@ public partial class DockWindow : Window
         Bounce(element);
     }
 
+    void RunElevated(System.Diagnostics.ProcessStartInfo info, AppTile app, FrameworkElement element)
+    {
+        switch (Launcher.Elevate(info))
+        {
+            case true: Bounce(element); break;
+            case false: vm.Main.Notify(Loc.F("launchFailed", app.Name)); break;
+        }
+    }
+
     void Bounce(FrameworkElement element)
     {
         var bounce = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(760), FillBehavior = FillBehavior.Stop };
         var up = new QuadraticEase { EasingMode = EasingMode.EaseOut };
         var down = new QuadraticEase { EasingMode = EasingMode.EaseIn };
-        var lift = -IconSize * 0.32;
+        var lift = IconSize * 0.32 * DockGeometry.Inward(Edge);
         bounce.KeyFrames.Add(new EasingDoubleKeyFrame(lift, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(170)), up));
         bounce.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(340)), down));
         bounce.KeyFrames.Add(new EasingDoubleKeyFrame(lift * 0.45, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(480)), up));
         bounce.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(620)), down));
-        Shift(element).BeginAnimation(TranslateTransform.YProperty, bounce);
+        Shift(element).BeginAnimation(Vertical ? TranslateTransform.XProperty : TranslateTransform.YProperty, bounce);
     }
 
     void ShowPreview(AppTile app, FrameworkElement element)
@@ -882,12 +1006,11 @@ public partial class DockWindow : Window
         }
         var topLeft = element.PointToScreen(new Point(0, 0));
         var bottomRight = element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight));
-        var anchorTop = Math.Min(topLeft.Y, bottomRight.Y);
-        var barTop = panel is null ? anchorTop : panel.PointToScreen(new Point(0, panel.Bar.Top)).Y;
-        preview.ShowFor(app, (topLeft.X + bottomRight.X) / 2, Math.Min(anchorTop, barTop), TargetScreen(), Dark);
+        var edge = DockGeometry.PreviewEdge(Edge, ScreenEdge(), DockGeometry.Across(Edge, topLeft), DockGeometry.Across(Edge, bottomRight));
+        preview.ShowFor(app, Middle(topLeft, bottomRight), edge, TargetScreen(), Dark, Edge);
     }
 
-    DockTheme Theme => DockTheme.Find(vm.Options.Theme);
+    DockTheme Theme => DockTheme.Find(vm.Options.Theme, vm.Options.Custom);
 
     bool Dark => Theme.Dark;
 
@@ -903,16 +1026,38 @@ public partial class DockWindow : Window
         Flyout? next = widget switch
         {
             ClaudeWidget => new ClaudePanel(ClaudeUsage.Shared, Dark),
-            MusicWidget => new MusicPanel(MediaSessions.Shared, Dark),
+            MusicWidget music => new MusicPanel(music, Dark),
             WeatherWidget weather => new WeatherPanel(weather.Service, Dark),
             NoteWidget note => new NotePanel(note, Dark),
             TodoWidget todo => new TodoPanel(todo, Dark),
+            SnippetsWidget snippets => new SnippetsPanel(snippets, Dark),
+            TextGrabWidget grab => new TextGrabPanel(grab, Dark),
+            ClipboardWidget clipboard => new ClipboardPanel(clipboard, Dark),
+            UnitsWidget units => new UnitsPanel(units, Dark),
+            CalcWidget calc => new CalcPanel(calc, Dark),
+            DrawWidget draw => new DrawPanel(draw, Dark),
+            CounterWidget counter => new CounterPanel(counter, Dark),
+            ScoreWidget score => new ScorePanel(score, Dark),
+            UptimeWidget uptime => new UptimePanel(uptime, Dark),
+            FeedWidget feed => new FeedPanel(feed, Dark),
+            IntervalWidget interval => new IntervalPanel(interval, Dark),
+            PasswordWidget password => new PasswordPanel(password, Dark),
+            QrWidget qr => new QrPanel(qr, Dark),
+            DiskWidget disk => new DiskPanel(disk, Dark),
+            ServersWidget servers => new ServersPanel(servers, Dark),
+            ShotsWidget shots => new ShotsPanel(shots, Screenshots.Folder(), Dark),
+            PhotosWidget photos => new PhotosPanel(photos, Dark),
+            UsageWidget => new UsagePanel(UsageMeter.Shared, Dark),
+            ReminderWidget reminder => new ReminderPanel(reminder, Dark),
+            HabitWidget habits => new HabitPanel(habits, Dark),
+            CalendarWidget calendar => new CalendarPanel(calendar, Dark, DateOnly.FromDateTime(DateTime.Now)),
             RigdeckWidget rigdeck => Rigdeck(rigdeck, element),
             GamesWidget games => new GamesPanel(games, Dark),
             UninstallWidget uninstall => new UninstallPanel(uninstall, Dark),
             ConvertWidget convert => new ConvertPanel(convert, Dark),
             ShelfWidget shelf => new ShelfPanel(shelf, Dark, vm.Main.Notify),
             CleanupWidget cleanup => new CleanupPanel(cleanup, Dark),
+            PowerWidget power => new PowerPanel(power, Dark),
             Cs2Widget => new Cs2Panel(Dark),
             _ => null
         };
@@ -972,23 +1117,165 @@ public partial class DockWindow : Window
         };
         var topLeft = element.PointToScreen(new Point(0, 0));
         var bottomRight = element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight));
-        var barTop = panel is null ? topLeft.Y : panel.PointToScreen(new Point(0, panel.Bar.Top)).Y;
-        next.ShowAt((topLeft.X + bottomRight.X) / 2, barTop, TargetScreen());
+        next.ShowAt(Middle(topLeft, bottomRight), ScreenEdge(), TargetScreen(), Edge);
     }
+
+    double Middle(Point topLeft, Point bottomRight) => (DockGeometry.Along(Edge, topLeft) + DockGeometry.Along(Edge, bottomRight)) / 2;
 
     public bool OpenNth(int n, bool fresh)
     {
-        if (vm.Tiles.OfType<AppTile>().Skip(n - 1).FirstOrDefault() is not { } app) return false;
-        var element = Strip.ItemContainerGenerator.ContainerFromItem(app) as FrameworkElement ?? Root;
+        if (DockViewModel.NthApp(vm.Tiles, n) is not { } app) return false;
+        var element = Strip.ItemContainerGenerator.ContainerFromItem(DockViewModel.Holder(vm.Tiles, app)) as FrameworkElement ?? Root;
         Dispatcher.BeginInvoke(() => OnApp(app, element, fresh ? MouseButton.Middle : MouseButton.Left));
         return true;
+    }
+
+    public void EnterKeyboard()
+    {
+        if (keyboard)
+        {
+            Leave(restore: true);
+            return;
+        }
+        var first = KeyNav.Step(Names(), -1, 1);
+        if (panel is null || !IsVisible || first < 0) return;
+        returnTo = Native.GetForegroundWindow();
+        keyboard = true;
+        if (concealed) Reveal();
+        preview?.Hide();
+        SetNoActivate(false);
+        Activate();
+        Highlight(vm.Tiles[first]);
+    }
+
+    void Leave(bool restore)
+    {
+        if (!keyboard) return;
+        keyboard = false;
+        keyTile = null;
+        FocusRing.Visibility = Visibility.Collapsed;
+        Keyboard.ClearFocus();
+        HideName();
+        preview?.Hide();
+        SetNoActivate(true);
+        if (restore && returnTo != 0) Native.SetForegroundWindow(returnTo);
+        returnTo = 0;
+    }
+
+    void OnKeyboardKey(object sender, KeyEventArgs e)
+    {
+        var mods = Keyboard.Modifiers;
+        if (!keyboard || menuOpen || mods.HasFlag(ModifierKeys.Alt)) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var names = Names();
+        var at = Position();
+        switch (key)
+        {
+            case Key.Left:
+            case Key.Up when Vertical:
+                Go(KeyNav.Step(names, at, -1));
+                break;
+            case Key.Right:
+            case Key.Down when Vertical:
+                Go(KeyNav.Step(names, at, 1));
+                break;
+            case Key.Home: Go(KeyNav.Step(names, -1, 1)); break;
+            case Key.End: Go(KeyNav.Step(names, -1, -1)); break;
+            case Key.Enter:
+            case Key.Space:
+                Choose(MouseButton.Left);
+                break;
+            case Key.Apps:
+            case Key.F10 when mods.HasFlag(ModifierKeys.Shift):
+                Choose(MouseButton.Right);
+                break;
+            case Key.Escape:
+                Leave(restore: true);
+                break;
+            default:
+                if (key < Key.A || key > Key.Z || mods.HasFlag(ModifierKeys.Control)) return;
+                Go(KeyNav.Letter(names, at, (char)('a' + (key - Key.A))));
+                break;
+        }
+        e.Handled = true;
+    }
+
+    void Choose(MouseButton button)
+    {
+        if (keyTile is null || ElementOf(keyTile) is not { } element) return;
+        if (button == MouseButton.Right) menuAnchor = element;
+        Press(element, button);
+        menuAnchor = null;
+    }
+
+    void Resume()
+    {
+        if (!keyboard) return;
+        if (!IsActive) Leave(restore: false);
+        else Go(Position() is >= 0 and var at ? at : KeyNav.Step(Names(), -1, 1));
+    }
+
+    void Go(int index)
+    {
+        if (index >= 0) Highlight(vm.Tiles[index]);
+    }
+
+    void Highlight(DockTile tile)
+    {
+        keyTile = tile;
+        hovered = ElementOf(tile) ?? hovered;
+        preview?.Hide();
+        FocusRing.Visibility = Visibility.Visible;
+        AutomationProperties.SetName(FocusRing, tile.Spoken);
+        var alreadyFocused = FocusRing.IsKeyboardFocused;
+        FocusRing.Focus();
+        if (alreadyFocused) UIElementAutomationPeer.CreatePeerForElement(FocusRing)?.RaiseAutomationEvent(AutomationEvents.AutomationFocusChanged);
+        PlaceRing();
+        ShowName(KeyboardLabel(tile));
+    }
+
+    static string KeyboardLabel(DockTile tile) => tile switch
+    {
+        WidgetTile widget => Loc.T("widget_" + widget.Kind),
+        SystemTile => Loc.T("systemArea"),
+        _ => Caption(tile) ?? tile.Spoken
+    };
+
+    void PlaceRing()
+    {
+        if (!keyboard || keyTile is null || ElementOf(keyTile) is not { IsLoaded: true } element) return;
+        var bounds = element.TransformToAncestor(Root).TransformBounds(new Rect(element.RenderSize));
+        FocusRing.Width = bounds.Width + 6;
+        FocusRing.Height = bounds.Height + 6;
+        Canvas.SetLeft(FocusRing, bounds.Left - 3);
+        Canvas.SetTop(FocusRing, bounds.Top - 3);
+    }
+
+    FrameworkElement? ElementOf(DockTile tile) =>
+        Strip.ItemContainerGenerator.ContainerFromItem(tile) is ContentPresenter { } presenter && VisualTreeHelper.GetChildrenCount(presenter) > 0
+            ? VisualTreeHelper.GetChild(presenter, 0) as FrameworkElement
+            : null;
+
+    IReadOnlyList<string?> Names() => vm.Tiles.Select(t => t is SeparatorTile ? null : t.Spoken).ToList();
+
+    int Position() => keyTile is null ? -1 : vm.Tiles.IndexOf(keyTile);
+
+    void SetNoActivate(bool on)
+    {
+        var ex = (long)Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE);
+        Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE, (nint)(on ? ex | Native.WS_EX_NOACTIVATE : ex & ~Native.WS_EX_NOACTIVATE));
     }
 
     void OnTrayClick(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        OpenTray((FrameworkElement)sender);
+    }
+
+    void OpenTray(FrameworkElement element)
+    {
         if (vm.Shell.Peeking) PeekTaskbar();
-        else ShowFlyout(new TrayPanel(Dark, PeekTaskbar), (FrameworkElement)sender);
+        else ShowFlyout(new TrayPanel(Dark, PeekTaskbar), element);
     }
 
     void PeekTaskbar()
@@ -1061,15 +1348,14 @@ public partial class DockWindow : Window
 
     void OnSwitched()
     {
+        vm.Opener.Cancel();
         ApplyAccent(true);
         flyout?.Close();
         preview?.Hide();
         if (vm.Active is not { } env || panel is null) return;
         BannerText.Text = $"{env.Glyph}  {env.Name}";
         Banner.Background = accent;
-        Banner.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Canvas.SetLeft(Banner, Math.Round((ActualWidth - Banner.DesiredSize.Width) / 2));
-        Canvas.SetTop(Banner, Math.Round(panel.Bar.Top - Banner.DesiredSize.Height - 14));
+        PlaceBeside(Banner, ContentLine(), 14);
         var show = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1700) };
         show.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160))));
         show.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1250))));
@@ -1102,13 +1388,14 @@ public partial class DockWindow : Window
         }
 
         if (!vm.Options.AutoHide || fullscreen) return;
-        var edge = p.Y >= screen.Bottom - 2 && p.X >= screen.Left && p.X < screen.Right;
+        var shared = DockGeometry.Shared(Edge, screen, Forms.Screen.AllScreens.Select(s => s.Bounds));
+        var edge = DockGeometry.AtEdge(Edge, screen, p.X, p.Y, shared);
         if (concealed)
         {
             if (edge) Reveal();
             return;
         }
-        var busy = menuOpen || dragging || undo is not null || (panel?.IsMouseOver ?? false) || preview is { IsVisible: true } || flyout is not null;
+        var busy = keyboard || menuOpen || dragging || undo is not null || (panel?.IsMouseOver ?? false) || preview is { IsVisible: true } || flyout is not null;
         away = busy || edge ? Math.Min(away, 0) : away + 1;
         if (away > 7) Conceal();
     }
@@ -1118,9 +1405,8 @@ public partial class DockWindow : Window
         concealed = true;
         vm.SetOffScreen(this, true);
         preview?.Hide();
-        var distance = BarHeight + BottomGap + 16;
-        Slide.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(distance, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+        var distance = DockGeometry.Hidden(Edge, BarHeight, EdgeGap);
+        SlideTo(distance, 220, EasingMode.EaseIn);
     }
 
     void Reveal()
@@ -1128,8 +1414,15 @@ public partial class DockWindow : Window
         concealed = false;
         vm.SetOffScreen(this, fullscreen);
         away = 0;
-        Slide.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        SlideTo(new Vector(), 200, EasingMode.EaseOut);
+    }
+
+    void SlideTo(Vector to, int milliseconds, EasingMode mode)
+    {
+        var time = TimeSpan.FromMilliseconds(milliseconds);
+        var ease = new CubicEase { EasingMode = mode };
+        Slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(to.X, time) { EasingFunction = ease });
+        Slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(to.Y, time) { EasingFunction = ease });
     }
 
     void CheckFullscreen()
@@ -1185,6 +1478,13 @@ public partial class DockWindow : Window
             var preset = p;
             menu.Items.Add(Item($"{p.Glyph}  {p.Name}", () => vm.Pick(preset), p == vm.Active));
         }
+        var openable = EnvironmentOpener.Pending(vm.Tiles, vm.IsAlwaysPinned).Count;
+        if (openable > 0) menu.Items.Add(Item(openable > 8 ? Loc.F("openEnvironmentCount", openable) : Loc.T("openEnvironment"), OpenEnvironment));
+        if (vm.Active is { } active)
+        {
+            menu.Items.Add(Item(Loc.T("placeSave"), () => vm.Main.SavePlaces(active)));
+            if (active.HasPlaces) menu.Items.Add(Item(Loc.T("placeNow"), () => vm.Main.ArrangeWindows(active)));
+        }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
         menu.Items.Add(Item(Loc.T("replaceTaskbar"), () => vm.Options.ReplaceTaskbar = !vm.Options.ReplaceTaskbar, vm.Options.ReplaceTaskbar));
         menu.Items.Add(Item(Loc.T("autoHide"), () => vm.Options.AutoHide = !vm.Options.AutoHide, vm.Options.AutoHide));
@@ -1199,7 +1499,64 @@ public partial class DockWindow : Window
         Open(menu);
     }
 
-    void AppMenu(AppTile app, FrameworkElement element)
+    async void OpenEnvironment()
+    {
+        vm.ForgetArranged();
+        var failed = await vm.Opener.Run(EnvironmentOpener.Pending(vm.Tiles, vm.IsAlwaysPinned), app =>
+        {
+            vm.ExpectWindows(app);
+            return app.Launch();
+        }, ct => Task.Delay(400, ct));
+        if (EnvironmentOpener.Warning(failed) is { } warning) vm.Main.Notify(warning);
+    }
+
+    void OnSeparatorMenu(object sender, MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not SeparatorTile { Pin: { } separator }) return;
+        e.Handled = true;
+        HideName();
+        var menu = new ContextMenu();
+        menu.Items.Add(Item(Loc.T("removeSeparator"), () =>
+        {
+            if (vm.RemoveSeparator(separator) is { } back) ShowToast(Loc.T("separatorRemoved"), back);
+        }));
+        Open(menu);
+    }
+
+    void OpenGroup(GroupTile group, FrameworkElement element)
+    {
+        HideName();
+        hover.Stop();
+        preview?.Hide();
+        ShowFlyout(new GroupWindow(group, Dark, (app, button) =>
+        {
+            if (button == MouseButton.Right) AppMenu(app, element, () => LeaveGroup(app));
+            else OnApp(app, element, button);
+        }), element);
+    }
+
+    void GroupMenu(GroupTile group)
+    {
+        HideName();
+        var menu = new ContextMenu();
+        menu.Items.Add(Item(Loc.T("groupUngroup"), () =>
+        {
+            if (vm.Ungroup(group) is { } back) ShowToast(Loc.T("groupUngrouped"), back);
+        }));
+        Open(menu);
+    }
+
+    void LeaveGroup(AppTile app)
+    {
+        if (vm.LeaveGroup(app) is { } back) ShowToast(Loc.F("groupLeft", app.Name), back);
+    }
+
+    void GroupWithNext(AppTile app)
+    {
+        if (vm.GroupWithNext(app) is { } back) ShowToast(Loc.T("grouped"), back);
+    }
+
+    void AppMenu(AppTile app, FrameworkElement element, Action? leave = null)
     {
         HideName();
         hover.Stop();
@@ -1207,11 +1564,15 @@ public partial class DockWindow : Window
         var menu = new ContextMenu();
         if (app.IsFolder) menu.Items.Add(Item(Loc.T("openFolder"), () => Launcher.OpenFile(app.Folder!.Path)));
         else menu.Items.Add(Item(app.IsRunning ? Loc.T("newWindow") : Loc.T("open"), () => Launch(app, element)));
+        if (app.ElevatedStart() is { } elevated) menu.Items.Add(Item(Loc.T("openAsAdmin"), () => RunElevated(elevated, app, element)));
         menu.Items.Add(new Separator());
         if (app.IsPinned)
         {
             var everywhere = vm.IsAlwaysPinned(app);
             menu.Items.Add(Item(Loc.T(everywhere ? "unpinEverywhere" : "unpinHere"), () => Unpinned(app)));
+            menu.Items.Add(Item(Loc.T("separatorAfter"), () => vm.SeparatorAfter(app)));
+            if (leave is null) menu.Items.Add(Item(Loc.T("groupWithNext"), () => GroupWithNext(app), enabled: vm.CanGroupWithNext(app)));
+            else menu.Items.Add(Item(Loc.T("groupLeave"), leave));
         }
         else
         {
@@ -1233,21 +1594,44 @@ public partial class DockWindow : Window
                 () => windows.ForEach(w => WindowTracker.Close(w.Handle))));
         }
         Open(menu);
+        if (app.Opener() is { } opener) AddRecentFiles(menu, opener.Exe);
     }
 
-    void WidgetMenu(WidgetTile widget)
+    async void AddRecentFiles(ContextMenu menu, string exe)
+    {
+        var files = await Task.Run(() => RecentFiles.ForApp(exe));
+        if (files.Count == 0 || !menu.IsOpen) return;
+        var recent = new MenuItem { Header = Loc.T("recentFiles") };
+        foreach (var file in files)
+        {
+            var item = Item(Path.GetFileName(file).Replace("_", "__"), () => Launcher.OpenFile(file));
+            item.ToolTip = file;
+            recent.Items.Add(item);
+        }
+        var at = menu.Items.IndexOf(menu.Items.OfType<Separator>().First()) + 1;
+        menu.Items.Insert(at, recent);
+        menu.Items.Insert(at + 1, new Separator());
+    }
+
+    void WidgetMenu(WidgetTile widget, FrameworkElement element)
     {
         var menu = new ContextMenu();
+        if (widget is TextGrabWidget) menu.Items.Add(Item(Loc.T("textGrabRecent"), () => OpenPanel(widget, element)));
+        if (widget is StopwatchWidget watch && watch.CanMark) menu.Items.Add(Item(Loc.T("stopwatchLap"), () =>
+        {
+            watch.Mark(DateTime.Now);
+            widget.Poke();
+        }));
         if (widget.CanReset) menu.Items.Add(Item(Loc.T("reset"), () =>
         {
             widget.Reset();
             widget.Poke();
         }));
-        if (widget.Wide) AddSizes(menu, widget);
+        if (widget.Wide && !Vertical) AddSizes(menu, widget);
         if (WidgetSettings.Has(widget.Spec)) menu.Items.Add(Item(Loc.T("widgetSettings"), () => WidgetSettingsWindow.Open(widget)));
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        menu.Items.Add(Item(Loc.T("widgetLeft"), () => vm.MoveWidget(widget, -1), enabled: vm.Neighbor(widget, -1) is not null));
-        menu.Items.Add(Item(Loc.T("widgetRight"), () => vm.MoveWidget(widget, 1), enabled: vm.Neighbor(widget, 1) is not null));
+        menu.Items.Add(Item(Loc.T(Vertical ? "widgetUp" : "widgetLeft"), () => vm.MoveWidget(widget, -1), enabled: vm.Neighbor(widget, -1) is not null));
+        menu.Items.Add(Item(Loc.T(Vertical ? "widgetDown" : "widgetRight"), () => vm.MoveWidget(widget, 1), enabled: vm.Neighbor(widget, 1) is not null));
         menu.Items.Add(new Separator());
         var looks = new MenuItem { Header = Loc.T("widgetLook") };
         foreach (var look in WidgetLooks.All)
@@ -1289,12 +1673,24 @@ public partial class DockWindow : Window
     void Open(ContextMenu menu)
     {
         menuOpen = true;
-        menu.Placement = PlacementMode.MousePoint;
+        if (menuAnchor is { } anchor)
+        {
+            menu.PlacementTarget = anchor;
+            menu.Placement = Edge switch
+            {
+                DockEdge.Top => PlacementMode.Bottom,
+                DockEdge.Left => PlacementMode.Right,
+                DockEdge.Right => PlacementMode.Left,
+                _ => PlacementMode.Top
+            };
+        }
+        else menu.Placement = PlacementMode.MousePoint;
         Native.SetForegroundWindow(hwnd);
         menu.Closed += (_, _) =>
         {
             menuOpen = false;
             menuClosedAt = DateTime.Now;
+            if (keyboard) Dispatcher.BeginInvoke(Resume, DispatcherPriority.Background);
         };
         menu.IsOpen = true;
     }
@@ -1302,7 +1698,15 @@ public partial class DockWindow : Window
     void OnDragOver(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        Spring(DropTarget(e)?.App);
+        if (SiteDrop.FromDrop(e.Data) is not null)
+        {
+            Spring(null);
+            HideName();
+            hovered = null;
+            e.Effects = vm.Active is null ? DragDropEffects.None : DragDropEffects.Link;
+            return;
+        }
+        Spring(DropTarget(e, false)?.App);
         var files = e.Data.GetDataPresent(DataFormats.FileDrop);
         if (files && DropWidgetAt(e.GetPosition(Root)) is { } target && Strip.ItemContainerGenerator.ContainerFromItem(target) is FrameworkElement box)
         {
@@ -1314,7 +1718,21 @@ public partial class DockWindow : Window
             }
             return;
         }
-        if (files && DropTarget(e) is (var app, var element))
+        if (files && DropTarget(e, true) is (var folder, var folderElement))
+        {
+            var sources = (string[])e.Data.GetData(DataFormats.FileDrop)!;
+            var path = folder.Folder!.Path;
+            var accepted = FolderDrop.Accepts(sources, path);
+            var copy = Copies(sources, path, e);
+            e.Effects = !accepted ? DragDropEffects.None : copy ? DragDropEffects.Copy : DragDropEffects.Move;
+            var text = accepted ? Loc.F(copy ? "copyTo" : "moveTo", folder.Name) : null;
+            var entered = hovered != folderElement;
+            hovered = folderElement;
+            if (text is null) HideName();
+            else if (entered || NameText.Text != text) ShowName(text);
+            return;
+        }
+        if (files && DropTarget(e, false) is (var app, var element))
         {
             var opens = app.Opener() is not null;
             e.Effects = opens ? DragDropEffects.Copy : DragDropEffects.None;
@@ -1330,20 +1748,35 @@ public partial class DockWindow : Window
         e.Effects = files && vm.Active is not null ? DragDropEffects.Link : DragDropEffects.None;
     }
 
-    (AppTile App, FrameworkElement Element)? DropTarget(DragEventArgs e)
+    (AppTile App, FrameworkElement Element)? DropTarget(DragEventArgs e, bool folder)
     {
         (AppTile, FrameworkElement)? found = null;
         for (var d = e.OriginalSource as DependencyObject; d is Visual; d = VisualTreeHelper.GetParent(d))
         {
-            if (d is not FrameworkElement { DataContext: AppTile { IsFolder: false } app } element) break;
+            if (d is not FrameworkElement { DataContext: AppTile app } element || app.IsFolder != folder) break;
             found = (app, element);
         }
         return found;
     }
 
+    static bool Copies(string[] files, string folder, DragEventArgs e) =>
+        !e.AllowedEffects.HasFlag(DragDropEffects.Move) ||
+        files.Any(f => FolderDrop.Copies(f, folder, e.KeyStates.HasFlag(DragDropKeyStates.ControlKey), e.KeyStates.HasFlag(DragDropKeyStates.ShiftKey)));
+
     void OnDrop(object sender, DragEventArgs e)
     {
         Spring(null);
+        if (SiteDrop.FromDrop(e.Data) is { } site)
+        {
+            HideName();
+            hovered = null;
+            if (vm.Active is { } active)
+            {
+                vm.Main.AddPrograms(active, [site]);
+                e.Effects = DragDropEffects.Link;
+            }
+            return;
+        }
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
         HideName();
         hovered = null;
@@ -1359,7 +1792,15 @@ public partial class DockWindow : Window
                 shelf.Add(files);
                 return;
         }
-        if (DropTarget(e) is (var app, var element))
+        if (DropTarget(e, true) is (var folder, _))
+        {
+            var path = folder.Folder!.Path;
+            var accepted = FolderDrop.Accepts(files, path);
+            e.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
+            if (accepted) FolderDrop.Transfer(files, path, Copies(files, path, e));
+            return;
+        }
+        if (DropTarget(e, false) is (var app, var element))
         {
             if (app.Opener() is not (var exe, var args)) return;
             if (Launcher.OpenWith(exe, args, files)) Bounce(element);
@@ -1399,6 +1840,7 @@ public partial class DockWindow : Window
         flyout?.Close();
         vm.Layout -= OnLayout;
         vm.Switched -= OnSwitched;
+        vm.Main.Arranged -= OnArranged;
         vm.Options.Changed -= OnOption;
         vm.Tracker.Changed -= CheckFullscreen;
         vm.Tracker.Reshaped -= CheckFullscreen;

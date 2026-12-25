@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 using WinDock.Models;
 
@@ -5,7 +6,25 @@ namespace WinDock.Services;
 
 public static class IconFiles
 {
-    static readonly string Dir = Path.Combine(Settings.Dir, "icons");
+    public static readonly string Dir = Path.Combine(Settings.Dir, "icons");
+
+    static readonly string[] Images = [".ico", ".png", ".jpg", ".jpeg"];
+
+    public static string? Custom(string source)
+    {
+        var ext = Path.GetExtension(source).ToLowerInvariant();
+        try
+        {
+            if (ext == ".exe") return ShellIcons.ForPath(source, 32) is null ? null : source;
+            if (!Images.Contains(ext)) return null;
+            BitmapFrame.Create(new Uri(source), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            Directory.CreateDirectory(Dir);
+            var copy = Path.Combine(Dir, $"custom-{Guid.NewGuid():N}{ext}");
+            File.Copy(source, copy);
+            return copy;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or FileFormatException or COMException) { return null; }
+    }
 
     public static string? FromParsingName(string key, string parsingName) =>
         Ensure(key, () => ShellIcons.Render(parsingName, 256));

@@ -17,11 +17,9 @@ public sealed class NotePanel : Flyout
             Height = 120,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Style = (Style)Application.Current.FindResource("FlatBox"),
-            Foreground = Ink,
-            CaretBrush = Ink
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
+        Field(box);
         box.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
@@ -41,6 +39,6 @@ public sealed class NotePanel : Flyout
             box.Focus();
             box.CaretIndex = box.Text.Length;
         };
-        Closed += (_, _) => note.Note = box.Text;
+        box.TextChanged += (_, _) => note.Note = box.Text;
     }
 }

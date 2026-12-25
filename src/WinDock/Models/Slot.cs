@@ -7,23 +7,28 @@ public sealed class Slot
     HashSet<DayOfWeek>? parsed;
     string days = "Mon-Sun";
 
+    string start = "00:00";
+    string end = "24:00";
+
     public string Days
     {
         get => days;
-        set { days = value; parsed = null; }
+        set { days = value ?? ""; parsed = null; }
     }
 
-    public string Start { get; set; } = "00:00";
-    public string End { get; set; } = "24:00";
+    public string Start { get => start; set => start = value ?? ""; }
+    public string End { get => end; set => end = value ?? ""; }
 
     [JsonIgnore]
     HashSet<DayOfWeek> ParsedDays => parsed ??= DaySet.Parse(Days);
 
     public bool Contains(DateTime t)
     {
-        if (!ParsedDays.Contains(t.DayOfWeek)) return false;
         var minute = t.Hour * 60 + t.Minute;
-        return minute >= Minutes(Start) && minute < Minutes(End);
+        if (!TryMinutes(Start, out var start) || !TryMinutes(End, out var end)) return false;
+        var today = ParsedDays.Contains(t.DayOfWeek);
+        if (start < end) return today && minute >= start && minute < end;
+        return minute >= start ? today : minute < end && ParsedDays.Contains((DayOfWeek)(((int)t.DayOfWeek + 6) % 7));
     }
 
     public static bool TryNormalize(string text, out string normalized)
@@ -36,9 +41,11 @@ public sealed class Slot
         return true;
     }
 
-    static int Minutes(string hhmm)
+    static bool TryMinutes(string text, out int minutes)
     {
-        var p = hhmm.Split(':');
-        return int.Parse(p[0]) * 60 + int.Parse(p[1]);
+        minutes = 0;
+        if (!TryNormalize(text, out var hhmm)) return false;
+        minutes = int.Parse(hhmm[..2]) * 60 + int.Parse(hhmm[3..]);
+        return true;
     }
 }

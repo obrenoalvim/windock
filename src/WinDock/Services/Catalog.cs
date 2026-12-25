@@ -11,7 +11,7 @@ public static class Catalog
     public const string Steam = "Steam";
     public const string Epic = "Epic";
 
-    static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+    public static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
     public static List<CatalogEntry> Load()
     {

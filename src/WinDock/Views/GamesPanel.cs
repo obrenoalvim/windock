@@ -34,7 +34,7 @@ public sealed class GamesPanel : Flyout
         header.Children.Add(chips);
         header.Children.Add(title);
 
-        search = new TextBox { Style = (Style)Application.Current.FindResource("FlatBox"), Foreground = Ink, CaretBrush = Ink, ToolTip = Loc.T("gamesSearch") };
+        search = Field(new TextBox { ToolTip = Loc.T("gamesSearch") });
         search.TextChanged += (_, _) => Fill();
         note = Text("", 10, muted: true);
         note.TextWrapping = TextWrapping.Wrap;

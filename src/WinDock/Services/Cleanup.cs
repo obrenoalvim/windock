@@ -124,7 +124,7 @@ public static class Cleanup
         try
         {
             if (File.Exists(path)) return new FileInfo(path).Length;
-            if (!Directory.Exists(path)) return 0;
+            if (!Directory.Exists(path) || Link(path)) return 0;
             return new DirectoryInfo(path).EnumerateFiles("*", Everything).Sum(f => f.Length);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
@@ -214,11 +214,13 @@ public static class Cleanup
             TryDelete(() => File.Delete(path));
             return;
         }
-        if (!Directory.Exists(path)) return;
+        if (!Directory.Exists(path) || Link(path)) return;
         foreach (var file in Directory.EnumerateFiles(path, "*", Everything).ToList()) TryDelete(() => File.Delete(file));
         foreach (var dir in Directory.EnumerateDirectories(path, "*", Everything).OrderByDescending(d => d.Length).ToList()) TryDelete(() => Directory.Delete(dir));
         TryDelete(() => Directory.Delete(path));
     }
+
+    static bool Link(string path) => File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 
     static void TryDelete(Action delete)
     {

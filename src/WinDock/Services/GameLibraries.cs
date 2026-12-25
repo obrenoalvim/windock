@@ -21,8 +21,11 @@ public static partial class GameLibraries
     [GeneratedRegex("\"appid\"\\s+\"(\\d+)\"")]
     private static partial Regex AppId();
 
-    [GeneratedRegex("\"name\"\\s+\"([^\"]*)\"")]
+    [GeneratedRegex("\"name\"\\s+\"((?:\\\\.|[^\"\\\\])*)\"")]
     private static partial Regex GameName();
+
+    [GeneratedRegex("\\\\([\\\\\"])")]
+    private static partial Regex VdfEscape();
 
     [GeneratedRegex("\"StateFlags\"\\s+\"(\\d+)\"")]
     private static partial Regex StateFlags();
@@ -70,8 +73,9 @@ public static partial class GameLibraries
         var flags = StateFlags().Match(acf);
         if (!id.Success || !name.Success) return null;
         if (flags.Success && (int.Parse(flags.Groups[1].Value) & 4) == 0) return null;
-        if (SteamTools.Any(t => name.Groups[1].Value.StartsWith(t, StringComparison.OrdinalIgnoreCase))) return null;
-        return (id.Groups[1].Value, name.Groups[1].Value);
+        var title = VdfEscape().Replace(name.Groups[1].Value, "$1");
+        if (SteamTools.Any(t => title.StartsWith(t, StringComparison.OrdinalIgnoreCase))) return null;
+        return (id.Groups[1].Value, title);
     }
 
     public static string? SteamRoot()
@@ -80,14 +84,18 @@ public static partial class GameLibraries
         return path is null ? null : Path.GetFullPath(path);
     }
 
-    public static List<SteamGame> Steam()
+    public static List<SteamGame> Steam() => SteamRoot() is { } root ? Steam(root) : new();
+
+    public static List<SteamGame> Steam(string root)
     {
         var games = new Dictionary<string, SteamGame>();
-        if (SteamRoot() is not { } root) return [];
-
         var libraries = new List<string> { root };
         var vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
-        if (File.Exists(vdf)) libraries.AddRange(ParseSteamLibraries(File.ReadAllText(vdf)));
+        try
+        {
+            if (File.Exists(vdf)) libraries.AddRange(ParseSteamLibraries(File.ReadAllText(vdf)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
         foreach (var library in libraries.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -95,9 +103,13 @@ public static partial class GameLibraries
             if (!Directory.Exists(apps)) continue;
             foreach (var file in Directory.EnumerateFiles(apps, "appmanifest_*.acf"))
             {
-                if (ParseSteamManifest(File.ReadAllText(file)) is not { } game) continue;
-                var (icon, ready) = SteamIcon(root, game.Id);
-                games[game.Id] = new SteamGame(game.Id, game.Name, icon, ready);
+                try
+                {
+                    if (ParseSteamManifest(File.ReadAllText(file)) is not { } game) continue;
+                    var (icon, ready) = SteamIcon(root, game.Id);
+                    games[game.Id] = new SteamGame(game.Id, game.Name, icon, ready);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
         }
         return games.Values.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -134,17 +146,23 @@ public static partial class GameLibraries
         catch (JsonException) { return null; }
     }
 
-    public static List<EpicGame> Epic()
+    public static List<EpicGame> Epic() => Epic(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "Epic", "EpicGamesLauncher", "Data", "Manifests"));
+
+    public static List<EpicGame> Epic(string folder)
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "Epic", "EpicGamesLauncher", "Data", "Manifests");
         if (!Directory.Exists(folder)) return [];
 
-        return Directory.EnumerateFiles(folder, "*.item")
-            .Select(f => ParseEpicManifest(File.ReadAllText(f)))
-            .OfType<EpicGame>()
-            .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        var games = new List<EpicGame>();
+        foreach (var file in Directory.EnumerateFiles(folder, "*.item"))
+        {
+            try
+            {
+                if (ParseEpicManifest(File.ReadAllText(file)) is { } game) games.Add(game);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        return games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     static readonly string[] LauncherNames =

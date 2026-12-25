@@ -311,6 +311,37 @@ public class WidgetTests
     }
 
     [Fact]
+    public void World_clock_shows_the_hour_of_its_city()
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.WorldClock };
+        spec.Set("city", 10);
+        spec.Set("hours", 1);
+        var world = (WorldClockWidget)WidgetTile.Create("w", spec);
+        world.Tick(new DateTime(2026, 10, 12, 3, 4, 0, DateTimeKind.Utc));
+        Assert.Equal("12:04", world.Time);
+        Assert.Equal(Loc.T("city_tokyo"), world.City);
+    }
+
+    [Fact]
+    public void World_clock_marks_the_day_and_the_hour_difference()
+    {
+        var local = new DateTime(2026, 10, 12, 22, 0, 0);
+        Assert.Equal("+1", WorldClockWidget.DayMark(local, new DateTime(2026, 10, 13, 8, 0, 0)));
+        Assert.Equal("-1", WorldClockWidget.DayMark(local, new DateTime(2026, 10, 11, 8, 0, 0)));
+        Assert.Equal("", WorldClockWidget.DayMark(local, new DateTime(2026, 10, 12, 8, 0, 0)));
+        Assert.Equal(Loc.T("sameTime"), WorldClockWidget.OffsetText(TimeSpan.Zero));
+        Assert.Equal("+4 h", WorldClockWidget.OffsetText(TimeSpan.FromHours(4)));
+        Assert.Equal("-3 h", WorldClockWidget.OffsetText(TimeSpan.FromHours(-3)));
+        Assert.Equal("+5:30 h", WorldClockWidget.OffsetText(new TimeSpan(5, 30, 0)));
+    }
+
+    [Fact]
+    public void Every_world_city_has_a_zone_in_this_system()
+    {
+        foreach (var city in WorldCities.All) Assert.NotNull(TimeZoneInfo.FindSystemTimeZoneById(city.Zone));
+    }
+
+    [Fact]
     public void Temperature_unit_and_low_battery_limit_come_from_the_widget()
     {
         Assert.Equal("32°", new Weather { Fahrenheit = true }.Show(0));
@@ -350,6 +381,15 @@ public class WidgetTests
         Assert.Null(note.Spec.Text);
         Assert.True(note.Empty);
         Assert.Equal(Loc.T("noteEmpty"), note.Text);
+    }
+
+    [Fact]
+    public void Widget_is_spoken_by_its_name_and_face_tip()
+    {
+        var tile = WidgetTile.Create("k", new WidgetSpec { Kind = WidgetSpec.Clock });
+        Assert.Equal(Loc.T("widget_clock"), tile.Spoken);
+        tile.Face = new CompactFace("12:00", Tip: "Próximo evento");
+        Assert.Equal($"{Loc.T("widget_clock")}, Próximo evento", tile.Spoken);
     }
 
     [Fact]
@@ -542,6 +582,41 @@ public class WidgetTests
     }
 
     [Fact]
+    public void Portable_uninstall_does_not_take_a_folder_that_only_contains_the_program_name()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"WinDockPortable{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            var exe = Path.Combine(root, "Games", "Solitaire", "game.exe");
+            var other = Path.Combine(root, "Games", "Chess", "chess.exe");
+            foreach (var file in new[] { exe, other })
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "x");
+            }
+            Assert.Null(Uninstaller.PortableFolder(exe, []));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Theory]
+    [InlineData("Go", "go.exe")]
+    [InlineData("R", "r.exe")]
+    [InlineData("++++", "+.exe")]
+    public void Portable_uninstall_keeps_a_folder_with_a_short_or_empty_name(string folder, string file)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"WinDockPortable{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            var exe = Path.Combine(root, folder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+            File.WriteAllText(exe, "x");
+            Assert.Null(Uninstaller.PortableFolder(exe, []));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void Converter_tells_images_animations_videos_and_audio_apart()
     {
         Assert.Equal(MediaKind.Image, Converter.Classify("""{"streams":[{"codec_name":"png","codec_type":"video","disposition":{"attached_pic":0}}],"format":{"format_name":"png_pipe"}}""").Kind);
@@ -610,8 +685,8 @@ public class WidgetTests
 
         string[] surfaces =
         [
-            "WClock", "WPomodoro", "WBreak", "WStopwatch", "WTimer", "WCountdown", "WProgress", "WActivity", "WBattery", "WPeripherals", "WMusic",
-            "WWeather", "WWeatherNight", "WNetwork", "WTodo", "WClaude", "WClaudeHot", "WNote", "WRigdeck", "WSteam", "WEpic", "CoverScrim"
+            "WClock", "WPomodoro", "WBreak", "WStopwatch", "WTimer", "WInterval", "WCountdown", "WProgress", "WActivity", "WBattery", "WDisk", "WPeripherals", "WServers", "WMusic",
+            "WWeather", "WWeatherNight", "WNetwork", "WTodo", "WWater", "WCurrency", "WUptime", "WFeed", "WColorPick", "WTextGrab", "WSnippets", "WSearch", "WClipboard", "WKeepAwake", "WPower", "WUnits", "WCalc", "WDraw", "WCounter", "WScore", "WPassword", "WQrCode", "WReminders", "WHabits", "WCalendar", "WShots", "WPhotos", "WUsage", "WClaude", "WClaudeHot", "WNote", "WRigdeck", "WSteam", "WEpic", "CoverScrim"
         ];
         foreach (var surface in surfaces)
             if (!WidgetLooks.Readable(Stops(surface))) failures.Add($"colorful/{surface}");
@@ -667,6 +742,16 @@ public class WidgetTests
             Assert.Null(shelf.Spec.Text);
         }
         finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Prune_keeps_files_on_a_drive_that_is_not_mounted()
+    {
+        var letter = "QRSTUVWXYZ".First(l => !Directory.Exists($"{l}:\\"));
+        var away = $"{letter}:\\Fotos\\ferias.jpg";
+        var shelf = new ShelfWidget("s", new WidgetSpec { Kind = WidgetSpec.Shelf, Text = away });
+        shelf.Prune();
+        Assert.Equal([away], ShelfWidget.Parse(shelf.Spec.Text));
     }
 
     [Fact]

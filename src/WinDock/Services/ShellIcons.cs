@@ -52,8 +52,10 @@ public static class ShellIcons
 
     public static ImageSource? ForPin(Models.PinItem pin, int size = 96)
     {
+        if (pin.CustomIcon is { } own && File.Exists(own)) return ForPath(own, size);
         if (pin.IsRaw) return pin.AppId is { Length: > 0 } id ? ForAppId(id, size) : null;
         if (pin.ResolvedIcon is { } icon && File.Exists(icon)) return ForPath(icon, size);
+        if (pin.AppId?.StartsWith(SiteDrop.AppIdPrefix, StringComparison.Ordinal) == true) return null;
         if (pin.IsLauncher && pin.Args!.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase))
             return ForPath(pin.Args, size);
         return pin.ResolvedTarget is { } path ? ForPath(path, size) : null;

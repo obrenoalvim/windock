@@ -12,6 +12,15 @@ public sealed class PinItem
     public string? Favorites { get; set; }
     public string? Resolve { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Separator { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CustomIcon { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<PinItem>? Group { get; set; }
+
     [JsonIgnore]
     public bool IsRaw => Favorites is not null && Resolve is not null;
 
@@ -38,5 +47,8 @@ public sealed class PinItem
     public bool IsFolder => !IsRaw && !IsLauncher && ResolvedTarget is { } t && Directory.Exists(t);
 
     [JsonIgnore]
-    public bool Exists => IsRaw || (ResolvedTarget is { } t && (File.Exists(t) || Directory.Exists(t)));
+    public bool Exists => IsRaw || Group is not null || (ResolvedTarget is { } t && (File.Exists(t) || Directory.Exists(t)));
+
+    [JsonIgnore]
+    public string Identity => (IsRaw || IsLauncher ? AppId ?? Name : ResolvedTarget ?? Name).ToLowerInvariant();
 }

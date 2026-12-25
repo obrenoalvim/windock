@@ -39,8 +39,12 @@ public sealed class WeatherPanel : Flyout
             temp.Margin = new Thickness(0, 0, 16, 0);
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(Text(Loc.T(key), 12));
-            info.Children.Add(Spaced(Text(Loc.F("weatherFeels", weather.Show(report.Feels)), 10, muted: true), 4));
-            info.Children.Add(Spaced(Text($"↑ {weather.Show(report.High)}   ↓ {weather.Show(report.Low)}", 10, muted: true), 3));
+            if (report.Feels is { } feels) info.Children.Add(Spaced(Text(Loc.F("weatherFeels", weather.Show(feels)), 10, muted: true), 4));
+            var range = Line(report.High is { } high ? $"↑ {weather.Show(high)}" : null, report.Low is { } low ? $"↓ {weather.Show(low)}" : null);
+            if (range.Length > 0) info.Children.Add(Spaced(Text(range, 10, muted: true), 3));
+            var air = Line(report.Humidity is { } humidity ? Loc.F("weatherHumidity", $"{humidity}%") : null,
+                report.Wind is { } wind ? Loc.F("weatherWind", weather.Speed(wind)) : null);
+            if (air.Length > 0) info.Children.Add(Spaced(Text(air, 10, muted: true), 3));
             body.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -52,14 +56,45 @@ public sealed class WeatherPanel : Flyout
             foreach (var hour in report.Hours.Take(6))
             {
                 var column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-                column.Children.Add(Centered(Text(Hour(hour.Time), 10, muted: true)));
+                column.Children.Add(Centered(Text(Weather.Hour(hour.Time), 10, muted: true)));
                 var symbol = Symbol(Weather.Describe(hour.Code, hour.Day).Glyph, 18);
                 symbol.Margin = new Thickness(0, 6, 0, 6);
                 column.Children.Add(Centered(symbol));
                 column.Children.Add(Centered(Text(weather.Show(hour.Temp), 11)));
+                var rain = hour.Rain is { } chance && chance >= Weather.RainShown ? $"{chance}%" : "\u00A0";
+                column.Children.Add(Centered(Text(rain, 10, muted: true)));
                 hours.Children.Add(column);
             }
             body.Children.Add(hours);
+
+            if (Weather.RainNote(report) is { } rainNote)
+            {
+                var alert = Text(rainNote, 11);
+                alert.TextWrapping = TextWrapping.Wrap;
+                alert.Margin = new Thickness(0, 0, 0, 14);
+                body.Children.Add(alert);
+            }
+
+            var tomorrow = report.Tomorrow;
+            var next = Line(tomorrow.High is { } tHigh ? $"↑ {weather.Show(tHigh)}" : null, tomorrow.Low is { } tLow ? $"↓ {weather.Show(tLow)}" : null);
+            if (tomorrow.Code is not null || next.Length > 0)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+                row.Children.Add(Text(Loc.T("weatherTomorrow"), 11, muted: true));
+                if (tomorrow.Code is { } code)
+                {
+                    var symbol = Symbol(Weather.Describe(code, true).Glyph, 14);
+                    symbol.Margin = new Thickness(10, 0, 0, 0);
+                    row.Children.Add(symbol);
+                }
+                if (next.Length > 0)
+                {
+                    var range2 = Text(next, 11);
+                    range2.Margin = new Thickness(10, 0, 0, 0);
+                    row.Children.Add(range2);
+                }
+                body.Children.Add(row);
+            }
         }
 
         if (weather.Status != WeatherStatus.Ok)
@@ -94,8 +129,7 @@ public sealed class WeatherPanel : Flyout
         return symbol;
     }
 
-    static string Hour(DateTime time) =>
-        Loc.Instance.Language == Loc.Portuguese ? $"{time:HH}h" : time.ToString("h tt", System.Globalization.CultureInfo.InvariantCulture);
+    static string Line(params string?[] parts) => string.Join("   ", parts.Where(p => p is not null));
 
     static TextBlock Centered(TextBlock text)
     {

@@ -13,6 +13,8 @@ public partial class App : System.Windows.Application
     const string ShowSignal = "WinDock.Show";
     const string ExitSignal = "WinDock.Exit";
     const int ToggleId = 1;
+    const int KeyboardId = 2;
+    const int SearchId = 3;
     const int PresetBaseId = 10;
     static readonly nint MessageOnly = new(-3);
 
@@ -28,6 +30,7 @@ public partial class App : System.Windows.Application
     DockHost? docks;
     MainViewModel? main;
     bool crashNoticed;
+    bool restarting;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -58,16 +61,21 @@ public partial class App : System.Windows.Application
         Loc.Instance.Set(settings.Language);
         main = new MainViewModel(new PresetStore(), new TaskbarService(), settings);
         main.Start();
+        main.RestartRequested += Restart;
         RegisterHotkeys();
 
         shell = new ShellGuard();
         dock = new DockViewModel(main, shell);
         docks = new DockHost(dock, OpenConfig);
-        WinKeys.Pressed = (n, fresh) => docks.OpenNth(n, fresh);
+        Power.Shared.Reported += dock.ReportPower;
+        Power.Shared.Reported += result => { if (result == PowerEvent.Warn) PowerWarning.Open(Power.Shared); };
+        WinKeys.Pressed = (n, fresh) => Dispatcher.BeginInvoke(() => { docks.OpenNth(n, fresh); });
+        WinKeys.Served = docks.Served;
         main.Dock.Changed += _ => SyncKeys();
         SyncKeys();
 
         tray = new TrayService(main, OpenConfig, () => Config.Toggle(), dock, ShowWelcome);
+        QuickSearchPanel.Warm();
         if (e.Args.Contains("--welcome") || (!settings.TourSeen && !e.Args.Contains("--tray")))
             Dispatcher.BeginInvoke(ShowWelcome, DispatcherPriority.Background);
 
@@ -86,6 +94,18 @@ public partial class App : System.Windows.Application
     ConfigWindow Config => window ??= new ConfigWindow(main!);
 
     void OpenConfig() => Config.Open();
+
+    void Restart()
+    {
+        restarting = true;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            Shutdown();
+        };
+        timer.Start();
+    }
 
     void ShowWelcome()
     {
@@ -106,6 +126,8 @@ public partial class App : System.Windows.Application
         hotkeys.AddHook(OnHotkey);
         const uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
         Native.RegisterHotKey(hotkeys.Handle, ToggleId, mods, 0x57);
+        Native.RegisterHotKey(hotkeys.Handle, KeyboardId, mods, 0x42);
+        Native.RegisterHotKey(hotkeys.Handle, SearchId, mods, 0x46);
         for (var i = 0; i < 9; i++) Native.RegisterHotKey(hotkeys.Handle, PresetBaseId + i, mods, (uint)(0x31 + i));
     }
 
@@ -115,6 +137,8 @@ public partial class App : System.Windows.Application
         handled = true;
         var id = (int)wParam;
         if (id == ToggleId) Config.Toggle();
+        else if (id == KeyboardId) docks?.EnterKeyboard();
+        else if (id == SearchId) QuickSearchPanel.Open(main!);
         else _ = main!.ApplyIndexAsync(id - PresetBaseId);
         return 0;
     }
@@ -123,6 +147,8 @@ public partial class App : System.Windows.Application
     {
         if (hotkeys is null) return;
         Native.UnregisterHotKey(hotkeys.Handle, ToggleId);
+        Native.UnregisterHotKey(hotkeys.Handle, KeyboardId);
+        Native.UnregisterHotKey(hotkeys.Handle, SearchId);
         for (var i = 0; i < 9; i++) Native.UnregisterHotKey(hotkeys.Handle, PresetBaseId + i);
         hotkeys.Dispose();
     }
@@ -156,6 +182,7 @@ public partial class App : System.Windows.Application
         ReleaseHotkeys();
         tray?.Dispose();
         instance?.Dispose();
+        if (restarting) System.Diagnostics.Process.Start(Environment.ProcessPath!, "--tray");
         base.OnExit(e);
     }
 }

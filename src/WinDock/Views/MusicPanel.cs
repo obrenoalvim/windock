@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using WinDock.Services;
 using WinDock.ViewModels;
 
@@ -9,17 +10,46 @@ namespace WinDock.Views;
 
 public sealed class MusicPanel : Flyout
 {
-    readonly MediaSessions media;
+    readonly MusicWidget music;
+    readonly MediaSessions media = MediaSessions.Shared;
+    readonly Lyrics lyrics = Lyrics.Shared;
     const double CardWidth = 280;
     readonly StackPanel body = new();
+    readonly StackPanel lines = new();
+    readonly ScrollViewer scroll;
+    readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    readonly List<TextBlock> rows = [];
+    string? shownKey;
+    LyricsResult? result;
+    double askedLength;
+    bool lengthFixed;
+    DateTime retryAt;
+    DateTime pauseUntil;
+    int current = -1;
+    bool asking;
 
-    public MusicPanel(MediaSessions media, bool dark) : base(dark)
+    public MusicPanel(MusicWidget music, bool dark) : base(dark)
     {
-        this.media = media;
+        this.music = music;
+        scroll = new ScrollViewer
+        {
+            Content = lines,
+            Width = CardWidth,
+            Height = 150,
+            Margin = new Thickness(0, 8, 0, 0),
+            Focusable = false,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden
+        };
+        scroll.PreviewMouseWheel += (_, _) => pauseUntil = DateTime.Now.AddSeconds(5);
+        clock.Tick += (_, _) => Beat();
         SetBody(body);
         Render();
         media.Changed += Render;
-        Closed += (_, _) => media.Changed -= Render;
+        Closed += (_, _) =>
+        {
+            media.Changed -= Render;
+            clock.Stop();
+        };
     }
 
     void Render()
@@ -41,13 +71,180 @@ public sealed class MusicPanel : Flyout
         if (all.Count == 1)
         {
             body.Children.Add(all[0].Cover is null ? Card(all[0]) : Framed(all[0], new Thickness(-16, -14, -16, -14), new Thickness(16, 14, 16, 14), 17));
+        }
+        else
+        {
+            var row = new WrapPanel { MaxWidth = 3 * (CardWidth + 24 + 10), Margin = new Thickness(-5) };
+            foreach (var now in all) row.Children.Add(Framed(now, new Thickness(5), new Thickness(12), 14));
+            body.Children.Add(row);
+        }
+        Sync(media.Current);
+        if (result is null) PaintLines();
+        body.Children.Add(LyricsBlock());
+    }
+
+    void Sync(MediaInfo? now)
+    {
+        if (!music.LyricsOn || now is null)
+        {
+            shownKey = null;
+            clock.Stop();
             return;
         }
-
-        var row = new WrapPanel { MaxWidth = 3 * (CardWidth + 24 + 10), Margin = new Thickness(-5) };
-        foreach (var now in all) row.Children.Add(Framed(now, new Thickness(5), new Thickness(12), 14));
-        body.Children.Add(row);
+        if (!clock.IsEnabled) clock.Start();
+        var key = TrackKey(now);
+        if (key == shownKey) return;
+        shownKey = key;
+        lengthFixed = false;
+        result = null;
+        scroll.ScrollToTop();
+        Load(now, key);
     }
+
+    async void Load(MediaInfo now, string key)
+    {
+        var length = askedLength = MediaSessions.Length(now);
+        var found = await lyrics.Get(now.Title, now.Artist, length);
+        if (key != shownKey || length != askedLength) return;
+        result = found;
+        if (found.State == LyricsState.Offline) retryAt = DateTime.Now + Lyrics.Retry;
+        PaintLines();
+    }
+
+    void Beat()
+    {
+        if (media.Current is not { } now) return;
+        if (result?.State == LyricsState.Offline && DateTime.Now >= retryAt)
+        {
+            shownKey = null;
+            Sync(now);
+            PaintLines();
+        }
+        else if (!lengthFixed && result is not null && Lyrics.LengthArrived(askedLength, MediaSessions.Length(now)))
+        {
+            lengthFixed = true;
+            Load(now, TrackKey(now));
+        }
+        if (result is not { Synced: true, State: LyricsState.Ok } || rows.Count != result.Lines.Count) return;
+        if (MediaSessions.Position(now) is not { } at) return;
+        var index = Lyrics.LineAt(result.Lines, at.TotalSeconds);
+        if (index == current) return;
+        Highlight(index);
+        if (index >= 0 && DateTime.Now >= pauseUntil) Center(index);
+    }
+
+    void Highlight(int index)
+    {
+        current = index;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            rows[i].Foreground = i == index ? Ink : Muted;
+            rows[i].FontWeight = i == index ? FontWeights.Bold : FontWeights.Normal;
+        }
+    }
+
+    void Center(int index)
+    {
+        scroll.UpdateLayout();
+        var row = rows[index];
+        var top = row.TranslatePoint(new Point(0, 0), lines).Y;
+        scroll.ScrollToVerticalOffset(Math.Max(0, top + row.ActualHeight / 2 - scroll.ViewportHeight / 2));
+    }
+
+    void PaintLines()
+    {
+        lines.Children.Clear();
+        rows.Clear();
+        current = -1;
+        if (result is null)
+        {
+            lines.Children.Add(Note(Loc.T("lyricsLoading")));
+            return;
+        }
+        if (result.State != LyricsState.Ok)
+        {
+            lines.Children.Add(Note(Loc.T(result.State == LyricsState.Offline ? "lyricsOffline" : "lyricsNone")));
+            return;
+        }
+        foreach (var line in result.Lines)
+        {
+            var row = Text(line.Text, 13, muted: result.Synced);
+            row.TextWrapping = TextWrapping.Wrap;
+            row.TextTrimming = TextTrimming.None;
+            row.Margin = new Thickness(0, 3, 0, 3);
+            if (line.Seconds is { } at)
+            {
+                row.Cursor = Cursors.Hand;
+                row.MouseLeftButtonUp += (_, _) => _ = media.Seek(null, TimeSpan.FromSeconds(at));
+            }
+            rows.Add(row);
+            lines.Children.Add(row);
+        }
+    }
+
+    UIElement LyricsBlock()
+    {
+        var box = new StackPanel { Width = CardWidth, Margin = new Thickness(0, 12, 0, 0) };
+        if (media.Current is null) return box;
+        if (music.LyricsOn)
+        {
+            box.Children.Add(Action(Loc.T("lyricsHide"), () =>
+            {
+                music.SetLyrics(false);
+                Render();
+            }));
+            if (scroll.Parent is Panel old) old.Children.Remove(scroll);
+            box.Children.Add(scroll);
+        }
+        else if (asking)
+        {
+            box.Children.Add(Consent());
+        }
+        else
+        {
+            box.Children.Add(Action(Loc.T("lyricsButton"), () =>
+            {
+                if (music.LyricsAllowed) music.SetLyrics(true);
+                else asking = true;
+                Render();
+            }));
+        }
+        return box;
+    }
+
+    UIElement Consent()
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(Note(Loc.T("lyricsConsent")));
+        var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var show = Action(Loc.T("lyricsShow"), () =>
+        {
+            music.AllowLyrics();
+            music.SetLyrics(true);
+            asking = false;
+            Render();
+        });
+        show.Margin = new Thickness(0, 0, 6, 0);
+        choices.Children.Add(show);
+        choices.Children.Add(Action(Loc.T("lyricsCancel"), () =>
+        {
+            asking = false;
+            Render();
+        }));
+        panel.Children.Add(choices);
+        return panel;
+    }
+
+    TextBlock Note(string text)
+    {
+        var note = Text(text, 11, muted: true);
+        note.TextWrapping = TextWrapping.Wrap;
+        note.TextTrimming = TextTrimming.None;
+        note.Margin = new Thickness(0, 4, 0, 4);
+        return note;
+    }
+
+    static string TrackKey(MediaInfo now) => $"{now.Title}|{now.Artist}";
 
     Grid Framed(MediaInfo now, Thickness margin, Thickness padding, double radius)
     {

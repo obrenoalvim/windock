@@ -20,9 +20,14 @@ public sealed class QuickPanel : Flyout
     readonly Slider slider;
     readonly DispatcherTimer apply = new() { Interval = TimeSpan.FromMilliseconds(150) };
 
-    public QuickPanel(bool dark, nint monitor) : base(dark)
+    readonly LatestWrite writer;
+
+    public Slider Level => slider;
+
+    public QuickPanel(bool dark, nint monitor, LatestWrite? writer = null) : base(dark)
     {
         this.monitor = monitor;
+        this.writer = writer ?? Brightness.Writer(monitor);
         slider = new Slider
         {
             Minimum = 0,
@@ -40,8 +45,7 @@ public sealed class QuickPanel : Flyout
         apply.Tick += (_, _) =>
         {
             apply.Stop();
-            var level = slider.Value / 100;
-            Task.Run(() => Brightness.Set(monitor, level));
+            this.writer.Flush();
         };
 
         var actions = new WrapPanel
@@ -63,7 +67,11 @@ public sealed class QuickPanel : Flyout
             await FillRadios();
             await ShowBrightness();
         };
-        Closed += (_, _) => apply.Stop();
+        Closed += (_, _) =>
+        {
+            apply.Stop();
+            this.writer.Flush();
+        };
     }
 
     static Border Spaced(Border button)
@@ -87,10 +95,17 @@ public sealed class QuickPanel : Flyout
 
     async Task ShowBrightness()
     {
+        await writer.Done;
         if (await Task.Run(() => Brightness.Read(monitor)) is not { } level || !IsLoaded) return;
+        ShowLevel(level);
+    }
+
+    public void ShowLevel(double level)
+    {
         slider.Value = Math.Round(level * 100);
         slider.ValueChanged += (_, _) =>
         {
+            writer.Want(slider.Value / 100);
             apply.Stop();
             apply.Start();
         };

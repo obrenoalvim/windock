@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -12,11 +13,46 @@ public abstract class DockTile : ObservableObject
     public abstract string Key { get; }
     public virtual bool Lens => false;
     public virtual int Indicator => 0;
+    public virtual string Spoken => "";
+    public sealed override string ToString() => Spoken;
 }
 
-public sealed class SeparatorTile(string key) : DockTile
+public sealed class SeparatorTile(string key, PinItem? pin = null) : DockTile
 {
     public override string Key { get; } = key;
+    public PinItem? Pin { get; } = pin;
+    public override string Spoken => Pin is null ? "" : Loc.T("separator");
+}
+
+public sealed class GroupTile(string key, PinItem pin) : DockTile
+{
+    public const int Slots = 4;
+
+    public override string Key { get; } = key;
+    public override bool Lens => true;
+    public override int Indicator => Members.Any(m => m.IsFocused) ? 2 : Members.Any(m => m.IsRunning) ? 1 : 0;
+    public PinItem Pin { get; } = pin;
+    public string Name => Pin.Name;
+    public IReadOnlyList<AppTile> Members { get; private set; } = [];
+    public IReadOnlyList<AppTile> Shown => Members.Take(Slots).ToList();
+    public bool IsOpen => Indicator > 0;
+    public int Badge => Members.Sum(m => Math.Max(m.Badge, 0));
+    public bool HasBadge => Badge > 0;
+    public string BadgeText => Badge > 99 ? "99+" : Badge.ToString();
+
+    public override string Spoken => string.Join(", ", new[] { Name, IsOpen ? Loc.T("spokenOpen") : null }.Where(s => s is not null));
+
+    public void Fill(IReadOnlyList<AppTile> members)
+    {
+        Members = members;
+        OnPropertyChanged(nameof(Shown));
+        OnPropertyChanged(nameof(Indicator));
+        OnPropertyChanged(nameof(IsOpen));
+        OnPropertyChanged(nameof(Badge));
+        OnPropertyChanged(nameof(HasBadge));
+        OnPropertyChanged(nameof(BadgeText));
+        OnPropertyChanged(nameof(Spoken));
+    }
 }
 
 public sealed class StartTile : DockTile
@@ -24,6 +60,7 @@ public sealed class StartTile : DockTile
     public override string Key => "start";
     public override bool Lens => true;
     public string Tip => Loc.T("start");
+    public override string Spoken => Tip;
 }
 
 public sealed class HintTile : DockTile
@@ -31,6 +68,7 @@ public sealed class HintTile : DockTile
     public override string Key => "hint";
     public override bool Lens => true;
     public string Tip => Loc.T("hintTip");
+    public override string Spoken => Tip;
 }
 
 public sealed partial class AppTile : DockTile, IDisposable
@@ -44,6 +82,7 @@ public sealed partial class AppTile : DockTile, IDisposable
         original = icon;
         Icon = icon;
         Pin = pin;
+        PinIcon = pin?.CustomIcon;
         this.match = match;
         Folder = folder;
         Initial = name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
@@ -59,6 +98,7 @@ public sealed partial class AppTile : DockTile, IDisposable
     public override int Indicator => IsFocused ? 2 : Windows.Count > 0 ? 1 : 0;
 
     public string Name { get; }
+    public string? PinIcon { get; }
     public ImageSource? Icon { get; private set; }
 
     readonly ImageSource? original;
@@ -86,7 +126,7 @@ public sealed partial class AppTile : DockTile, IDisposable
     public IEnumerable<string?> BadgeIds => match.Ids.Append(AppId).Append(Pin?.AppId).Concat(Windows.Select(w => w.AppId));
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Indicator), nameof(IsRunning))]
+    [NotifyPropertyChangedFor(nameof(Indicator), nameof(IsRunning), nameof(Spoken))]
     IReadOnlyList<AppWindow> windows = [];
 
     [ObservableProperty]
@@ -94,7 +134,7 @@ public sealed partial class AppTile : DockTile, IDisposable
     bool isFocused;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBadge), nameof(BadgeText))]
+    [NotifyPropertyChangedFor(nameof(HasBadge), nameof(BadgeText), nameof(Spoken))]
     int badge;
 
     [ObservableProperty]
@@ -104,6 +144,8 @@ public sealed partial class AppTile : DockTile, IDisposable
     DispatcherTimer? launchTimer;
 
     public bool IsRunning => Windows.Count > 0;
+
+    public override string Spoken => string.Join(", ", new[] { Name, IsRunning ? Loc.T("spokenOpen") : null, Badge > 0 ? Loc.F("spokenBadge", Badge) : null }.Where(s => s is not null));
 
     public bool Matches(AppWindow w) => match.Matches(w);
 
@@ -154,6 +196,13 @@ public sealed partial class AppTile : DockTile, IDisposable
             openerKnown = true;
         }
         return opener;
+    }
+
+    public ProcessStartInfo? ElevatedStart()
+    {
+        if (Pin is { IsRaw: false, IsLauncher: false, ResolvedTarget: { } path } && path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+            return ShellLinks.ReadTarget(path) is { } linked ? Launcher.ElevatedStart((linked, ShellLinks.ReadArguments(path)), Pin.AppId, path) : null;
+        return Launcher.ElevatedStart(Opener(), Pin?.AppId ?? AppId);
     }
 
     (string Exe, string? Args)? FindOpener()
@@ -285,7 +334,7 @@ public sealed record AppMatch(HashSet<string> Ids, HashSet<string> Exes, List<st
     public bool Hosts(AppWindow w) => Host is { } host && w.Exe?.StartsWith(host, StringComparison.OrdinalIgnoreCase) == true;
 }
 
-public sealed partial class SystemTile : DockTile
+public sealed partial class SystemTile : DockTile, IDisposable
 {
     DateTime nextNetwork, nextBattery;
     volatile bool networkChanged = true;
@@ -294,25 +343,37 @@ public sealed partial class SystemTile : DockTile
 
     public SystemTile()
     {
-        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += (_, _) => NetworkMoved();
-        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (_, _) => NetworkMoved();
-        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
-        {
-            if (e.Mode != Microsoft.Win32.PowerModes.StatusChange) return;
-            nextBattery = DateTime.MinValue;
-            Raise();
-        };
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += NetworkMoved;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += NetworkMoved;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += PowerChanged;
         Audio.Watch();
-        Audio.Changed += () =>
-        {
-            RefreshVolume();
-            Woke?.Invoke();
-        };
+        Audio.Changed += VolumeChanged;
     }
 
     public event Action? Woke;
 
-    void NetworkMoved()
+    void PowerChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != Microsoft.Win32.PowerModes.StatusChange) return;
+        nextBattery = DateTime.MinValue;
+        Raise();
+    }
+
+    void VolumeChanged()
+    {
+        RefreshVolume();
+        Woke?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= NetworkMoved;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= NetworkMoved;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
+        Audio.Changed -= VolumeChanged;
+    }
+
+    void NetworkMoved(object? sender, EventArgs e)
     {
         networkChanged = true;
         Raise();
@@ -327,21 +388,22 @@ public sealed partial class SystemTile : DockTile
 
     public override string Key => "system";
 
-    [ObservableProperty] string time = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Spoken))] string time = "";
     [ObservableProperty] string date = "";
     [ObservableProperty] string clockTip = "";
     [ObservableProperty] string networkGlyph = "\uE839";
-    [ObservableProperty] string networkTip = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Spoken))] string networkTip = "";
     [ObservableProperty] string volumeGlyph = "\uE767";
-    [ObservableProperty] string volumeTip = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Spoken))] string volumeTip = "";
     [ObservableProperty] string batteryGlyph = "";
-    [ObservableProperty] string batteryTip = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Spoken))] string batteryTip = "";
     [ObservableProperty] bool hasBattery;
     [ObservableProperty] string micGlyph = "";
     [ObservableProperty] string micTip = "";
     [ObservableProperty] bool hasMic;
     [ObservableProperty] bool micMuted;
 
+    public override string Spoken => string.Join(", ", new[] { Time, Date, VolumeTip, NetworkTip, HasBattery ? BatteryTip : "" }.Where(s => s.Length > 0));
     public string TrayTip => Loc.T("trayIcons");
     public string DesktopTip => Loc.T("showDesktop");
 

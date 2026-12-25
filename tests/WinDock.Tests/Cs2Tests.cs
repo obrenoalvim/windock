@@ -111,6 +111,18 @@ public class Cs2Tests
     }
 
     [Fact]
+    public void A_planted_bomb_is_dropped_when_the_game_goes_silent()
+    {
+        var gsi = new Cs2Gsi();
+        gsi.Apply(Payload("planted", "bomb", "30"), Now);
+        gsi.Expire(Now.AddSeconds(10));
+        Assert.NotNull(gsi.Bomb);
+        gsi.Expire(Now.AddSeconds(31));
+        Assert.Null(gsi.Bomb);
+        Assert.False(gsi.Present);
+    }
+
+    [Fact]
     public void The_cfg_points_at_the_local_port_with_the_token()
     {
         Assert.Contains($"http://127.0.0.1:{Cs2Gsi.Port}", Cs2Gsi.Config);

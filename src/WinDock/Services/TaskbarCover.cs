@@ -69,22 +69,45 @@ public sealed class TaskbarCover
         }
     }
 
-    public void Release(int ticket)
+    public static void AllOrNothing<T>(IEnumerable<T> items, Action<T> open, Action rollback)
     {
-        if (!WaitForTaskbar(ticket, TimeSpan.FromSeconds(12))) return;
+        try
+        {
+            foreach (var item in items) open(item);
+        }
+        catch
+        {
+            rollback();
+            throw;
+        }
+    }
+
+    public static void FadeWhenSettled(Func<bool> settled, Action fade)
+    {
+        try
+        {
+            if (!settled()) return;
+        }
+        catch (Exception e) when (e is ExternalException or ArgumentException) { App.Log(e); }
+        fade();
+    }
+
+    public void Release(int ticket) =>
+        FadeWhenSettled(() => WaitForTaskbar(ticket, TimeSpan.FromSeconds(12)), () => FadeOut(ticket));
+
+    void FadeOut(int ticket)
+    {
         try { Application.Current.Dispatcher.Invoke(() => Fade(ticket)); }
         catch (Exception e) when (e is InvalidOperationException or TaskCanceledException) { return; }
         Thread.Sleep(380);
-        if (generation == ticket) RememberIncoming();
+        if (generation != ticket) return;
+        try { RememberIncoming(); }
+        catch (Exception e) when (e is ExternalException or ArgumentException) { App.Log(e); }
     }
 
     bool Show()
     {
-        foreach (var screen in Forms.Screen.AllScreens)
-        {
-            var strip = Strip(screen);
-            if (!strip.IsEmpty) slots.Add(Create(strip));
-        }
+        AllOrNothing(Forms.Screen.AllScreens.Select(Strip).Where(strip => !strip.IsEmpty), Create, Discard);
         if (slots.Count == 0) return false;
         keepOnTop.Tick += (_, _) => Raise();
         keepOnTop.Start();
@@ -95,12 +118,12 @@ public sealed class TaskbarCover
     {
         incoming = signature;
         generation++;
-        foreach (var slot in slots)
+        AllOrNothing(slots.ToList(), slot =>
         {
             slot.Window.BeginAnimation(UIElement.OpacityProperty, null);
             slot.Window.Opacity = 1;
             if (Preview(slot) is { } layer) slot.Layers.Children.Add(layer);
-        }
+        }, Discard);
     }
 
     static Rectangle Strip(Forms.Screen screen)
@@ -122,7 +145,7 @@ public sealed class TaskbarCover
         return shot;
     }
 
-    Slot Create(Rectangle area)
+    void Create(Rectangle area)
     {
         var shot = Capture(area);
         baseline += Bright(shot);
@@ -143,15 +166,15 @@ public sealed class TaskbarCover
             Content = layers
         };
         window.Show();
+        var slot = new Slot(area, window, layers, shot);
+        slots.Add(slot);
 
         var hwnd = new WindowInteropHelper(window).Handle;
         SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | ExTransparent | ExToolWindow | ExNoActivate);
         SetWindowPos(hwnd, Topmost, area.X, area.Y, area.Width, area.Height, 0x10 | 0x40);
         if (Environment.GetEnvironmentVariable("WINDOCK_DEBUG_COVER") == "1" || !SetWindowDisplayAffinity(hwnd, ExcludeFromCapture)) canProbe = false;
 
-        var slot = new Slot(area, window, layers, shot);
         if (Preview(slot) is { } layer) layers.Children.Add(layer);
-        return slot;
     }
 
     System.Windows.Controls.Image? Preview(Slot slot)
@@ -263,9 +286,13 @@ public sealed class TaskbarCover
 
     void Close(int ticket)
     {
-        if (generation != ticket || closed) return;
+        if (generation == ticket && !closed) Discard();
+    }
+
+    void Discard()
+    {
         closed = true;
-        current = null;
+        if (current == this) current = null;
         keepOnTop.Stop();
         foreach (var slot in slots)
         {

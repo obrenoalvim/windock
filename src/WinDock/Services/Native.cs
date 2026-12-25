@@ -6,6 +6,7 @@ namespace WinDock.Services;
 static class Native
 {
     public const int WM_HOTKEY = 0x0312;
+    public const int WM_CLIPBOARDUPDATE = 0x031D;
     public const int WM_CLOSE = 0x0010;
     public const int HSHELL_FLASH = 0x8006;
     public const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
@@ -41,6 +42,15 @@ static class Native
     public struct Size
     {
         public int Width, Height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WindowPlacement
+    {
+        public int Length;
+        public uint Flags, ShowCmd;
+        public Point MinPosition, MaxPosition;
+        public Rect NormalPosition;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -94,6 +104,13 @@ static class Native
 
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(nint hWnd, int id, uint mods, uint vk);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(nint hWnd, int id);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool AddClipboardFormatListener(nint hwnd);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool RemoveClipboardFormatListener(nint hwnd);
+    [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);
+    [DllImport("user32.dll")] public static extern bool LockWorkStation();
+    [DllImport("kernel32.dll")] public static extern long GetTickCount64();
+    [DllImport("kernel32.dll")] public static extern bool QueryUnbiasedInterruptTime(out ulong time);
+    [DllImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SetSuspendState(bool hibernate, bool force, bool wakeupEventsDisabled);
 
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, nint lParam);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(nint parent, EnumWindowsProc proc, nint lParam);
@@ -101,6 +118,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] public static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] public static extern bool IsZoomed(nint hwnd);
+    [DllImport("user32.dll")] public static extern bool IsHungAppWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool RegisterShellHookWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool DeregisterShellHookWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern nint GetWindow(nint hwnd, uint cmd);
@@ -110,6 +128,8 @@ static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(nint hwnd, StringBuilder name, int max);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint hwnd, out int pid);
     [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    public static bool FullScreenApp() => SHQueryUserNotificationState(out var state) == 0 && state is (2 or 3);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern void SwitchToThisWindow(nint hwnd, bool altTab);
     [DllImport("user32.dll")] public static extern bool ShowWindow(nint hwnd, int cmd);
@@ -118,6 +138,10 @@ static class Native
     [DllImport("user32.dll")] public static extern bool EndTask(nint hwnd, bool shutdown, bool force);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(nint hwnd, out Rect rect);
+    [DllImport("user32.dll")] public static extern bool GetWindowPlacement(nint hwnd, ref WindowPlacement placement);
+    [DllImport("user32.dll")] public static extern bool SetWindowPlacement(nint hwnd, ref WindowPlacement placement);
+    [DllImport("user32.dll")] public static extern int GetSystemMetricsForDpi(int index, uint dpi);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(nint handle);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint FindWindow(string? cls, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint FindWindowEx(nint parent, nint after, string? cls, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessage(string name);
@@ -139,11 +163,17 @@ static class Native
     [DllImport("shell32.dll")] public static extern nint SHAppBarMessage(int message, ref AppBarData data);
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
 
-    [DllImport("kernel32.dll")] public static extern nint OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern nint OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(nint handle);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(nint process, int flags, StringBuilder name, ref int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetApplicationUserModelId(nint process, ref int length, StringBuilder id);
     [DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+    [DllImport("kernel32.dll")] public static extern bool GetProcessTimes(nint process, out long created, out long exit, out long kernel, out long user);
+    [DllImport("kernel32.dll")] public static extern bool ProcessIdToSessionId(uint pid, out uint session);
+    [DllImport("iphlpapi.dll", SetLastError = true)] public static extern uint GetExtendedTcpTable(nint table, ref int size, bool order, int family, int tableClass, uint reserved);
+    [DllImport("advapi32.dll", SetLastError = true)] public static extern bool OpenProcessToken(nint process, uint access, out nint token);
+    [DllImport("kernel32.dll")] public static extern bool ReadProcessMemory(nint process, nint address, [Out] byte[] buffer, nint size, out nint read);
+    [DllImport("ntdll.dll")] public static extern int NtQueryInformationProcess(nint process, int infoClass, [Out] nint[] info, int size, out int returned);
     [DllImport("kernel32.dll")] public static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
 
     [StructLayout(LayoutKind.Sequential)]

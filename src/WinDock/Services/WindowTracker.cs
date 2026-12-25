@@ -36,7 +36,7 @@ public sealed class WindowTracker : IDisposable
     readonly Dictionary<int, string?> exeByPid = [];
     readonly Dictionary<nint, string?> appIdByWindow = [];
     readonly Dictionary<nint, string> envByWindow = [];
-    readonly Dictionary<nint, (string Env, DateTime At)> hidden = [];
+    readonly Dictionary<nint, (string Env, DateTime At, AppWindow Window)> hidden = [];
     readonly int ownPid = Environment.ProcessId;
     nint foreground;
 
@@ -64,6 +64,7 @@ public sealed class WindowTracker : IDisposable
     }
 
     public IReadOnlyList<AppWindow> Windows { get; private set; } = [];
+    public IReadOnlyList<AppWindow> OpenWindows => WithHidden(Windows, hidden.Values.Select(h => h.Window));
     public nint Foreground => foreground;
     public string? ActiveEnvironment { get; set; }
     public IEnumerable<nint> HiddenHandles => hidden.Keys;
@@ -149,7 +150,7 @@ public sealed class WindowTracker : IDisposable
             foreach (var w in Windows)
             {
                 if (stays(w) || !envByWindow.TryGetValue(w.Handle, out var env) || env != from) continue;
-                if (Native.ShowWindowAsync(w.Handle, Native.SW_HIDE)) hidden[w.Handle] = (from, DateTime.UtcNow);
+                if (Native.ShowWindowAsync(w.Handle, Native.SW_HIDE)) hidden[w.Handle] = (from, DateTime.UtcNow, w);
                 else envByWindow[w.Handle] = to ?? from;
             }
         }
@@ -164,6 +165,9 @@ public sealed class WindowTracker : IDisposable
         Refresh();
     }
 
+    public static IReadOnlyList<AppWindow> WithHidden(IReadOnlyList<AppWindow> shown, IEnumerable<AppWindow> hidden) =>
+        [.. shown, .. hidden.Where(h => shown.All(s => s.Handle != h.Handle))];
+
     public void ShowAll()
     {
         foreach (var h in hidden.Keys.ToList())
@@ -171,7 +175,14 @@ public sealed class WindowTracker : IDisposable
         hidden.Clear();
     }
 
-    public static void Activate(nint h)
+    public static void Activate(nint h) => Activate(h, Native.IsWindow, Focus);
+
+    public static void Activate(nint h, Func<nint, bool> exists, Action<nint> focus)
+    {
+        if (exists(h)) focus(h);
+    }
+
+    static void Focus(nint h)
     {
         if (Native.IsIconic(h)) Native.ShowWindowAsync(h, Native.SW_RESTORE);
         if (Native.SetForegroundWindow(h) && Native.GetForegroundWindow() == h) return;
@@ -240,12 +251,23 @@ public sealed class WindowTracker : IDisposable
     string? ExeOf(int pid)
     {
         if (exeByPid.TryGetValue(pid, out var hit)) return hit;
-        return exeByPid[pid] = WithProcess(pid, p =>
-        {
-            var size = 1024;
-            var name = new StringBuilder(size);
-            return Native.QueryFullProcessImageName(p, 0, name, ref size) ? name.ToString() : null;
-        });
+        return exeByPid[pid] = WithProcess(pid, ImageName);
+    }
+
+    public static string? ImageOf(nint window)
+    {
+        Native.GetWindowThreadProcessId(window, out var pid);
+        var exe = WithProcess(pid, ImageName);
+        if (exe is null || !IsExe(exe, FrameHost)) return exe;
+        var hosted = HostedProcessId(window, pid);
+        return hosted == 0 ? null : WithProcess(hosted, ImageName);
+    }
+
+    static string? ImageName(nint process)
+    {
+        var size = 1024;
+        var name = new StringBuilder(size);
+        return Native.QueryFullProcessImageName(process, 0, name, ref size) ? name.ToString() : null;
     }
 
     string? AppIdOf(nint h, int pid, string? exe)

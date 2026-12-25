@@ -33,6 +33,13 @@ public class LibraryTests
         Assert.Equal(("1243130", "Nimbatus - Drone Creator"), GameLibraries.ParseSteamManifest(acf));
     }
 
+    [Fact]
+    public void Steam_game_names_keep_escaped_quotes_and_backslashes()
+    {
+        const string acf = "\"AppState\"\n{\n\t\"appid\"\t\t\"1\"\n\t\"name\"\t\t\"Tom \\\"Clancy\\\" \\\\ Ghost\"\n\t\"StateFlags\"\t\t\"4\"\n}";
+        Assert.Equal(("1", "Tom \"Clancy\" \\ Ghost"), GameLibraries.ParseSteamManifest(acf));
+    }
+
     [Theory]
     [InlineData("\"appid\"\t\"1\"\n\"name\"\t\"Half Done\"\n\"StateFlags\"\t\"1026\"")]
     [InlineData("\"appid\"\t\"228980\"\n\"name\"\t\"Steamworks Common Redistributables\"\n\"StateFlags\"\t\"4\"")]
@@ -66,6 +73,53 @@ public class LibraryTests
     public void Epic_manifest_without_an_executable_is_skipped()
     {
         Assert.Null(GameLibraries.ParseEpicManifest("""{ "DisplayName": "DLC", "AppName": "x", "LaunchExecutable": "" }"""));
+    }
+
+    [Fact]
+    public void Steam_manifest_that_cannot_be_read_does_not_hide_the_other_games()
+    {
+        var root = Directory.CreateTempSubdirectory("windock-steam").FullName;
+        try
+        {
+            var apps = Directory.CreateDirectory(Path.Combine(root, "steamapps")).FullName;
+            File.WriteAllText(Path.Combine(apps, "appmanifest_1.acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"1\"\n\t\"name\"\t\t\"Good Game\"\n\t\"StateFlags\"\t\t\"4\"\n}");
+            using (new FileStream(Path.Combine(apps, "appmanifest_2.acf"), FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                Assert.Equal(["Good Game"], GameLibraries.Steam(root).Select(g => g.Name));
+            }
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Steam_library_list_that_cannot_be_read_does_not_hide_the_root_games()
+    {
+        var root = Directory.CreateTempSubdirectory("windock-steam").FullName;
+        try
+        {
+            var apps = Directory.CreateDirectory(Path.Combine(root, "steamapps")).FullName;
+            File.WriteAllText(Path.Combine(apps, "appmanifest_1.acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"1\"\n\t\"name\"\t\t\"Good Game\"\n\t\"StateFlags\"\t\t\"4\"\n}");
+            using (new FileStream(Path.Combine(apps, "libraryfolders.vdf"), FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                Assert.Equal(["Good Game"], GameLibraries.Steam(root).Select(g => g.Name));
+            }
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Epic_manifest_that_cannot_be_read_does_not_hide_the_other_games()
+    {
+        var folder = Directory.CreateTempSubdirectory("windock-epic").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "good.item"), """{ "DisplayName": "Sugar", "AppName": "Sugar", "LaunchExecutable": "Launcher.exe" }""");
+            using (new FileStream(Path.Combine(folder, "bad.item"), FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                Assert.Equal(["Sugar"], GameLibraries.Epic(folder).Select(g => g.AppName));
+            }
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]

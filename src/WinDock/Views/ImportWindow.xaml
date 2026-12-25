@@ -1,0 +1,63 @@
+<Window x:Class="WinDock.Views.ImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:svc="clr-namespace:WinDock.Services"
+        Width="640" Height="640"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+
+    <Grid Margin="26">
+        <Border CornerRadius="28" Background="{StaticResource ShellBrush}"
+                BorderBrush="{StaticResource RimBrush}" BorderThickness="1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="46" ShadowDepth="12" Direction="270" Opacity="0.6" Color="Black"/>
+            </Border.Effect>
+
+            <Grid Margin="24,22,24,22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnDrag" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{Binding [importTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Display}" FontSize="15" Foreground="{StaticResource Ink}"/>
+                        <TextBlock Text="{Binding [importAsk], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11"
+                                   Foreground="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="Summary" Grid.Row="1" FontFamily="{StaticResource Display}" FontSize="12.5" Foreground="{StaticResource Ink}"
+                           TextTrimming="CharacterEllipsis" Margin="0,0,0,12"/>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+                    <ItemsControl x:Name="Programs">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,12">
+                                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Mono}" FontSize="12.5" FontWeight="Bold"
+                                               Foreground="{StaticResource Ink}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Target}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding Args}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
+                                               TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <DockPanel Grid.Row="3" Margin="0,16,0,0">
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <Button Content="{Binding [cancel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnCancel"/>
+                        <Button Content="{Binding [importEnv], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Background="#FFB547" Foreground="#101114"
+                                FontWeight="Bold" Click="OnImport"/>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

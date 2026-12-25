@@ -20,13 +20,9 @@ public sealed class TodoPanel : Flyout
         this.todo = todo;
         var title = Text(Loc.T("widget_todo"), 13, font: Display);
         title.Margin = new Thickness(0, 0, 0, 10);
-        var box = new TextBox
-        {
-            Width = 280,
-            Style = (Style)Application.Current.FindResource("FlatBox"),
-            Foreground = Ink,
-            CaretBrush = Ink
-        };
+        var box = Field(new TextBox { Width = 280, Text = todo.Draft });
+        box.CaretIndex = box.Text.Length;
+        box.TextChanged += (_, _) => todo.Draft = box.Text;
         box.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || box.Text.Trim() is not { Length: > 0 } text) return;
@@ -36,6 +32,7 @@ public sealed class TodoPanel : Flyout
         };
         var hint = Text(Loc.T("todoHint"), 10, muted: true);
         hint.Margin = new Thickness(0, 8, 0, 0);
+        hint.TextWrapping = TextWrapping.Wrap;
         clear = Action(Loc.T("todoClear"), () => Change(items => items.RemoveAll(i => i.Done)), "");
         clear.Margin = new Thickness(0, 10, 0, 0);
         clear.HorizontalAlignment = HorizontalAlignment.Left;

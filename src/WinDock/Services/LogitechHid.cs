@@ -51,15 +51,45 @@ public static class LogitechHid
     static async Task<(int Percent, bool Charging)?> Battery(HidLink link, byte slot)
     {
         if (await Feature(link, slot, UnifiedBattery).ConfigureAwait(false) is { } unified
-            && await link.Ask(slot, unified, 1).ConfigureAwait(false) is { } status)
-            return (status[0] > 0 ? status[0] : LevelPercent(status[1]), status[2] is 1 or 2);
+            && await link.Ask(slot, unified, 1).ConfigureAwait(false) is { } status
+            && Unified(status) is { } battery)
+            return battery;
         if (await Feature(link, slot, BatteryVoltage).ConfigureAwait(false) is { } voltage
             && await link.Ask(slot, voltage, 0).ConfigureAwait(false) is { } reading)
             return (VoltagePercent(reading[0] << 8 | reading[1]), (reading[2] & 0x80) != 0 && (reading[2] & 0x03) == 0);
         if (await Feature(link, slot, BatteryStatus).ConfigureAwait(false) is { } legacy
-            && await link.Ask(slot, legacy, 0).ConfigureAwait(false) is { } old)
-            return (old[0], old[2] is 1 or 2 or 4);
+            && await link.Ask(slot, legacy, 0).ConfigureAwait(false) is { } old
+            && Legacy(old) is { } last)
+            return last;
         return null;
+    }
+
+    public static (int Percent, bool Charging)? Unified(byte[] status)
+    {
+        var percent = status[0] > 0 ? status[0] : LevelPercent(status[1]);
+        return percent <= 100 ? (percent, status[2] is 1 or 2) : null;
+    }
+
+    public static (int Percent, bool Charging)? Legacy(byte[] status) =>
+        status[0] is > 0 and <= 100 ? (status[0], status[2] is 1 or 2 or 4) : null;
+
+    public static async Task<bool> Send(Stream stream, byte[] report, TimeSpan wait)
+    {
+        using var cancel = new CancellationTokenSource(wait);
+        try
+        {
+            await stream.WriteAsync(report, cancel.Token).AsTask().WaitAsync(wait).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception e) when (e is OperationCanceledException or TimeoutException) { return false; }
+    }
+
+    public static async Task<List<byte>> NameBytes(int length, Func<byte, Task<byte[]?>> part)
+    {
+        var name = new List<byte>();
+        while (name.Count < length && await part((byte)name.Count).ConfigureAwait(false) is { Length: > 0 } chunk)
+            name.AddRange(chunk.Take(Math.Min(chunk.Length, length - name.Count)));
+        return name;
     }
 
     static async Task<byte?> Feature(HidLink link, byte slot, ushort feature)
@@ -72,9 +102,7 @@ public static class LogitechHid
     {
         if (await Feature(link, slot, DeviceName).ConfigureAwait(false) is not { } index) return ("Logitech", PeripheralKind.Other);
         var length = (await link.Ask(slot, index, 0).ConfigureAwait(false))?[0] ?? 0;
-        var name = new List<byte>();
-        while (name.Count < length && await link.Ask(slot, index, 1, (byte)name.Count).ConfigureAwait(false) is { } part)
-            name.AddRange(part.Take(Math.Min(part.Length, length - name.Count)));
+        var name = await NameBytes(length, offset => link.Ask(slot, index, 1, offset)).ConfigureAwait(false);
         var type = (await link.Ask(slot, index, 2).ConfigureAwait(false))?[0];
         var text = System.Text.Encoding.UTF8.GetString([.. name]).TrimEnd('\0').Trim();
         return (text.Length > 0 ? ShortName(text) : "Logitech", KindOf(type));
@@ -175,7 +203,7 @@ public static class LogitechHid
             report[3] = functionId;
             args.AsSpan(0, Math.Min(args.Length, report.Length - 4)).CopyTo(report.AsSpan(4));
             while (replies.Reader.TryRead(out _)) { }
-            await stream.WriteAsync(report).ConfigureAwait(false);
+            if (!await Send(stream, report, Wait).ConfigureAwait(false)) return null;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             timeout.CancelAfter(Wait);
             try

@@ -43,6 +43,9 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Face" Property="Opacity" Value="0.82"/>
                         </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Ink}"/>
+                        </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Face" Property="Opacity" Value="0.65"/>
                         </Trigger>
@@ -113,6 +116,8 @@
     </Style>
 
     <Style x:Key="FlatBox" TargetType="TextBox">
+        <Setter Property="Background" Value="{StaticResource Plate}"/>
+        <Setter Property="BorderBrush" Value="#66FFFFFF"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="CaretBrush" Value="{StaticResource Ink}"/>
         <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
@@ -120,13 +125,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Box" CornerRadius="9" Padding="9,6" Background="{StaticResource Plate}"
+                    <Border x:Name="Box" CornerRadius="9" Padding="9,6" Background="{TemplateBinding Background}"
                             BorderBrush="Transparent" BorderThickness="1">
                         <ScrollViewer x:Name="PART_ContentHost"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="#66FFFFFF"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -144,7 +149,7 @@
                             <Thumb>
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Border CornerRadius="4" Background="#33FFFFFF" Margin="1,0"/>
+                                        <Border CornerRadius="4" Background="#60808080" Margin="1,0"/>
                                     </ControlTemplate>
                                 </Thumb.Template>
                             </Thumb>
@@ -242,7 +247,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid Height="22" Background="Transparent">
-                        <Border Height="4" CornerRadius="2" Background="{StaticResource PlateHover}" VerticalAlignment="Center"/>
+                        <Border Height="4" CornerRadius="2" Background="#60808080" VerticalAlignment="Center"/>
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
@@ -287,6 +292,8 @@
     </Style>
 
     <Style x:Key="FlatCombo" TargetType="ComboBox">
+        <Setter Property="Background" Value="{StaticResource Plate}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
@@ -296,11 +303,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
-                        <ToggleButton Focusable="False" ClickMode="Press"
+                        <ToggleButton Focusable="False" ClickMode="Press" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="Face" CornerRadius="12" Background="{StaticResource Plate}" BorderBrush="{StaticResource Hairline}" BorderThickness="1"/>
+                                    <Border x:Name="Face" CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Face" Property="Background" Value="{StaticResource PlateHover}"/>
@@ -311,7 +318,7 @@
                         </ToggleButton>
                         <ContentPresenter Margin="12,8,34,8" IsHitTestVisible="False" VerticalAlignment="Center"
                                           Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
-                        <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{StaticResource Muted}"
+                        <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{TemplateBinding Foreground}" Opacity="0.7"
                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" IsHitTestVisible="False"/>
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
                             <Border Margin="0,4,0,0" Padding="4" CornerRadius="12" Background="#FA1B1D26" BorderBrush="#26FFFFFF" BorderThickness="1"
