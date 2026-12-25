@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
 ### Added
 - Program groups: put up to 12 pinned programs behind one dock icon, from the icon menu or the environment settings. A click opens the list, a badge adds up the notices, and Undo brings everything back. On the Windows taskbar they stay as separate pins.
 - Local servers widget: the development servers open on this PC, with port, program and project folder, and whether the network can reach them. Click to open in the browser, copy the address or stop the program with a second click. Show all ports lists the rest.
