@@ -11,10 +11,18 @@ public static class PinBuilder
 
     public static bool TryAdd(HashSet<string> seen, PinItem item)
     {
+        if (item.Separator || item.Group is not null) return true;
         var keys = Keys(item);
         if (keys.Any(seen.Contains)) return false;
         foreach (var k in keys) seen.Add(k);
         return true;
+    }
+
+    public static List<PinItem> Shown(IEnumerable<PinItem> items, Func<PinItem, bool> visible)
+    {
+        var live = items.Where(i => i.Separator || visible(i)).ToList();
+        return live.Where((item, at) => !item.Separator
+            || at > 0 && at < live.Count - 1 && !live[at - 1].Separator && !live[at + 1].Separator).ToList();
     }
 
     static List<string> Keys(PinItem item)
@@ -25,8 +33,10 @@ public static class PinBuilder
 
         var isLink = target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
         var exe = LinkTarget(target);
-        var appId = item.AppId ?? (isLink ? ShellLinks.ReadAppId(target) : null) ?? TaskbarBlob.AppIdForTarget(exe);
-        return [appId.ToLowerInvariant(), exe.ToLowerInvariant()];
+        var args = isLink ? ShellLinks.ReadArguments(target) : item.Args;
+        var own = item.AppId ?? (isLink ? ShellLinks.ReadAppId(target) : null);
+        if (!string.IsNullOrWhiteSpace(args)) return [own?.ToLowerInvariant() ?? $"{exe} {args.Trim()}".ToLowerInvariant()];
+        return [(own ?? TaskbarBlob.AppIdForTarget(exe)).ToLowerInvariant(), exe.ToLowerInvariant()];
     }
 
     public static Snapshot Build(Preset preset, Snapshot current, IEnumerable<PinItem>? always = null)
@@ -39,7 +49,7 @@ public static class PinBuilder
         var rng = new Random();
 
         var seen = new HashSet<string>();
-        foreach (var item in (always ?? []).Concat(preset.Items))
+        foreach (var item in PinGroups.Flatten((always ?? []).Concat(preset.Items)))
         {
             if (!item.Exists || !TryAdd(seen, item)) continue;
 

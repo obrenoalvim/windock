@@ -19,6 +19,7 @@ public sealed class SoundPanel : Flyout
     readonly Dictionary<string, (Slider Slider, TextBlock Mute)> appRows = new(StringComparer.OrdinalIgnoreCase);
     const int AppsEvery = 5;
     int ticks;
+    List<AudioDevice> shown = [];
     readonly Settings settings;
     bool syncing;
 
@@ -87,7 +88,9 @@ public sealed class SoundPanel : Flyout
         poll.Tick += (_, _) =>
         {
             Sync();
-            if (++ticks % AppsEvery == 0) SyncApps();
+            if (++ticks % AppsEvery != 0) return;
+            SyncApps();
+            if (Audio.OutputsChanged(shown, Audio.Outputs())) FillOutputs();
         };
         Loaded += (_, _) =>
         {
@@ -100,7 +103,7 @@ public sealed class SoundPanel : Flyout
     void FillOutputs()
     {
         outputs.Children.Clear();
-        var all = Audio.Outputs();
+        var all = shown = Audio.Outputs();
         if (all.Count < 2) return;
         outputs.Children.Add(Spacer(Text(Loc.T("soundOutput"), 10, muted: true)));
         foreach (var output in all)

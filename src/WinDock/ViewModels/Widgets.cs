@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WinDock.Models;
 using WinDock.Services;
@@ -23,11 +26,15 @@ public sealed record CompactFace(string Value, string Caption = "", string? Glyp
     public bool HasImage => Image is not null && !Logo;
 }
 
-public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
+public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile, IDisposable
 {
-    [ObservableProperty] CompactFace? face;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Spoken))]
+    CompactFace? face;
 
     protected abstract CompactFace Compact();
+
+    public override string Spoken => string.Join(", ", new[] { Loc.T("widget_" + Kind), Face?.Tip }.Where(s => !string.IsNullOrEmpty(s)));
 
     public void RefreshFace() => Face = Compact();
 
@@ -67,6 +74,8 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         Woke?.Invoke(this);
     }
 
+    public virtual void Dispose() { }
+
     public static DateTime NextMinute(DateTime now) => now.Date.AddHours(now.Hour).AddMinutes(now.Minute + 1);
 
     public static DateTime NextSecond(DateTime now, TimeSpan remaining)
@@ -76,6 +85,7 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
     }
 
     public event Action<string>? Alert;
+    public event Action<string>? Confirmed;
     public event Action<WidgetTile>? Edited;
 
     public abstract void Tick(DateTime now);
@@ -102,6 +112,8 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
 
     protected void Raise(string text) => Alert?.Invoke(text);
 
+    protected void Confirm(string text) => Confirmed?.Invoke(text);
+
     protected void Save() => Edited?.Invoke(this);
 
     protected static readonly TimeSpan Second = TimeSpan.FromMilliseconds(900);
@@ -114,10 +126,17 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         WidgetSpec.Pomodoro => new PomodoroWidget(key, spec),
         WidgetSpec.Stopwatch => new StopwatchWidget(key, spec),
         WidgetSpec.Timer => new TimerWidget(key, spec),
+        WidgetSpec.Interval => new IntervalWidget(key, spec),
         WidgetSpec.Countdown => new CountdownWidget(key, spec),
+        WidgetSpec.WorldClock => new WorldClockWidget(key, spec),
         WidgetSpec.Progress => new ProgressWidget(key, spec),
         WidgetSpec.Activity => new ActivityWidget(key, spec),
         WidgetSpec.Battery => new BatteryWidget(key, spec),
+        WidgetSpec.Disk => new DiskWidget(key, spec),
+        WidgetSpec.Servers => new ServersWidget(key, spec, ServerActions.Real, ServerScan.Shared),
+        WidgetSpec.Shots => new ShotsWidget(key, spec),
+        WidgetSpec.Photos => new PhotosWidget(key, spec),
+        WidgetSpec.Usage => new UsageWidget(key, spec, UsageMeter.Shared),
         WidgetSpec.Peripherals => new PeripheralsWidget(key, spec),
         WidgetSpec.Claude => new ClaudeWidget(key, spec),
         WidgetSpec.Music => new MusicWidget(key, spec),
@@ -126,6 +145,10 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         WidgetSpec.Network => new NetworkWidget(key, spec),
         WidgetSpec.Note => new NoteWidget(key, spec),
         WidgetSpec.Todo => new TodoWidget(key, spec),
+        WidgetSpec.Snippets => new SnippetsWidget(key, spec),
+        WidgetSpec.Clipboard => new ClipboardWidget(key, spec, ClipHistory.Shared),
+        WidgetSpec.Water => new WaterWidget(key, spec),
+        WidgetSpec.Currency => new CurrencyWidget(key, spec),
         WidgetSpec.Rigdeck => new RigdeckWidget(key, spec),
         WidgetSpec.Steam or WidgetSpec.Epic or WidgetSpec.Gog or WidgetSpec.Ea or WidgetSpec.Ubisoft or WidgetSpec.BattleNet => new GamesWidget(key, spec, Games.ForKind(spec.Kind)),
         WidgetSpec.Uninstall => new UninstallWidget(key, spec),
@@ -133,8 +156,38 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         WidgetSpec.Shelf => new ShelfWidget(key, spec),
         WidgetSpec.Cleanup => new CleanupWidget(key, spec),
         WidgetSpec.Cs2 => new Cs2Widget(key, spec),
+        WidgetSpec.ColorPicker => new ColorPickWidget(key, spec),
+        WidgetSpec.TextGrab => new TextGrabWidget(key, spec, TextGrabHistory.Shared, TextGrab.ReadAsync, TextGrab.Copy),
+        WidgetSpec.Search => new SearchWidget(key, spec),
+        WidgetSpec.Units => new UnitsWidget(key, spec),
+        WidgetSpec.Calc => new CalcWidget(key, spec),
+        WidgetSpec.Draw => new DrawWidget(key, spec),
+        WidgetSpec.Counter => new CounterWidget(key, spec),
+        WidgetSpec.Score => new ScoreWidget(key, spec),
+        WidgetSpec.Uptime => new UptimeWidget(key, spec, Uptime.For),
+        WidgetSpec.Feed => new FeedWidget(key, spec, Feeds.For),
+        WidgetSpec.Password => new PasswordWidget(key, spec),
+        WidgetSpec.QrCode => new QrWidget(key, spec),
+        WidgetSpec.Reminders => new ReminderWidget(key, spec),
+        WidgetSpec.Habits => new HabitWidget(key, spec),
+        WidgetSpec.Calendar => new CalendarWidget(key, spec),
+        WidgetSpec.Awake => new KeepAwakeWidget(key, spec, KeepAwake.Shared),
+        WidgetSpec.Power => new PowerWidget(key, spec, Power.Shared),
         _ => new ClockWidget(key, spec)
     };
+}
+
+public sealed partial class SearchWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string SearchGlyph = "\uE721";
+
+    protected override CompactFace Compact() => new("", Glyph: SearchGlyph, Tip: Tip);
+
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public override void Tick(DateTime now) => Tip = Loc.T("searchWidgetHint");
 }
 
 public sealed partial class ClockWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
@@ -161,26 +214,99 @@ public sealed partial class ClockWidget(string key, WidgetSpec spec) : WidgetTil
         Seconds ? now.AddTicks(TimeSpan.TicksPerSecond - now.Ticks % TimeSpan.TicksPerSecond) : NextMinute(now);
 }
 
+public sealed partial class WorldClockWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    protected override CompactFace Compact() => new(Time, City, Tip: Tip);
+
+    [ObservableProperty] string time = "";
+    [ObservableProperty] string city = "";
+    [ObservableProperty] string offset = "";
+    [ObservableProperty] string tip = "";
+
+    public override DateTime Due(DateTime now) => NextMinute(now);
+
+    public static string DayMark(DateTime local, DateTime there)
+    {
+        var days = (there.Date - local.Date).Days;
+        return days > 0 ? "+1" : days < 0 ? "-1" : "";
+    }
+
+    public static string OffsetText(TimeSpan diff)
+    {
+        if (diff == TimeSpan.Zero) return Loc.T("sameTime");
+        var abs = diff.Duration();
+        var minutes = abs.Minutes > 0 ? $":{abs.Minutes:00}" : "";
+        return $"{(diff < TimeSpan.Zero ? "-" : "+")}{(int)abs.TotalHours}{minutes} h";
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var entry = WorldCities.All[(int)Option("city")];
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(entry.Zone);
+        var utc = now.ToUniversalTime();
+        var there = TimeZoneInfo.ConvertTimeFromUtc(utc, zone);
+        var pt = Loc.Instance.Language == Loc.Portuguese;
+        var h24 = Option("hours") switch { 1 => true, 2 => false, _ => pt };
+        var culture = Loc.Instance.Culture;
+        var day = there.ToString(pt ? "ddd, d MMM" : "ddd, MMM d", culture).Replace(".", "");
+        var mark = DayMark(utc.ToLocalTime(), there);
+        Time = there.ToString(h24 ? "HH:mm" : "h:mm", culture);
+        City = Loc.T(entry.Key);
+        Offset = OffsetText(zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc));
+        Tip = $"{City} · {(mark.Length > 0 ? $"{day} {mark}" : day)} · {Offset}";
+    }
+}
+
 public enum PomodoroPhase { Idle, Focus, Extra, Break }
 
-public sealed partial class PomodoroWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+public sealed partial class PomodoroWidget : WidgetTile
 {
     protected override CompactFace Compact() => new(Text, Label, Ring: Progress, Tip: Done.Length > 0 ? $"{Label} · {Done}" : Label);
 
-    DateTime endsAt;
-    TimeSpan left;
-    TimeSpan length;
-    DateTime day;
+    sealed class Cycle
+    {
+        public PomodoroPhase Phase;
+        public bool Running;
+        public DateTime EndsAt, Day;
+        public TimeSpan Left, Length, Slept;
+        public int Completed, Today;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WidgetSpec, Cycle> Cycles = new();
+    static readonly TimeSpan Nap = TimeSpan.FromSeconds(10);
+    static event Action<Cycle>? Shared;
+
+    Cycle cycle;
+
+    public PomodoroWidget(string key, WidgetSpec spec) : base(key, spec)
+    {
+        cycle = Cycles.GetValue(spec, _ => new Cycle());
+        Shared += OnShared;
+    }
+
+    void OnShared(Cycle changed)
+    {
+        if (ReferenceEquals(changed, cycle)) Poke();
+    }
+
+    void Share() => Shared?.Invoke(cycle);
+
+    public override void Dispose()
+    {
+        Shared -= OnShared;
+        base.Dispose();
+    }
 
     public Func<TimeSpan> Idle { get; set; } = UserIdle.Elapsed;
+    public Func<TimeSpan> Slept { get; set; } = UserIdle.Slept;
     public bool Smart => Spec.Mode == WidgetSpec.PomodoroSmart;
-    public PomodoroPhase Phase { get; private set; }
-    public bool Running { get; private set; }
+    public PomodoroPhase Phase => cycle.Phase;
+    public bool Running => cycle.Running;
     public override bool KeepsTime => Running;
     public override DateTime Due(DateTime now) =>
-        Phase == PomodoroPhase.Extra ? now.AddSeconds(1) : Running ? NextSecond(now, endsAt - now) : DateTime.MaxValue;
-    public int Completed { get; private set; }
-    public int Today { get; private set; }
+        Phase == PomodoroPhase.Extra ? now.AddSeconds(1) : Running ? NextSecond(now, cycle.EndsAt - now.ToUniversalTime()) : DateTime.MaxValue;
+    public int Completed => cycle.Completed;
+    public int Today => cycle.Today;
     public override bool CanReset => Phase != PomodoroPhase.Idle;
 
     int Focus => (int)Option(WidgetSpec.MinutesKey);
@@ -194,91 +320,123 @@ public sealed partial class PomodoroWidget(string key, WidgetSpec spec) : Widget
 
     protected override void OnApply()
     {
-        if (Phase == PomodoroPhase.Extra && !Smart) StartBreak(DateTime.Now, TimeSpan.Zero);
+        var current = cycle;
+        cycle = Cycles.GetValue(Spec, _ => current);
+        if (Phase != PomodoroPhase.Extra || Smart) return;
+        StartBreak(DateTime.UtcNow, TimeSpan.Zero);
+        Share();
     }
 
     public override void Click(DateTime now)
     {
-        if (Phase == PomodoroPhase.Extra) StartBreak(now, now - endsAt);
-        else if (Phase == PomodoroPhase.Idle) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), now);
-        else if (Running)
+        var utc = now.ToUniversalTime();
+        if (!SleptThrough(utc))
         {
-            left = endsAt - now;
-            Running = false;
+            if (Phase == PomodoroPhase.Extra) StartBreak(utc, utc - cycle.EndsAt);
+            else if (Phase == PomodoroPhase.Idle) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), utc);
+            else if (Running)
+            {
+                cycle.Left = cycle.EndsAt - utc;
+                cycle.Running = false;
+            }
+            else
+            {
+                cycle.EndsAt = utc + cycle.Left;
+                cycle.Running = true;
+            }
         }
-        else
-        {
-            endsAt = now + left;
-            Running = true;
-        }
+        Share();
         Tick(now);
     }
 
     public override void Reset()
     {
-        Phase = PomodoroPhase.Idle;
-        Running = false;
+        cycle.Phase = PomodoroPhase.Idle;
+        cycle.Running = false;
+        Share();
         Tick(DateTime.Now);
     }
 
-    void Begin(PomodoroPhase phase, TimeSpan duration, DateTime now)
+    void Begin(PomodoroPhase phase, TimeSpan duration, DateTime utc)
     {
-        Phase = phase;
-        length = duration;
-        endsAt = now + duration;
-        left = duration;
-        Running = true;
+        cycle.Phase = phase;
+        cycle.Length = duration;
+        cycle.EndsAt = utc + duration;
+        cycle.Left = duration;
+        cycle.Slept = Slept();
+        cycle.Running = true;
     }
 
-    void StartBreak(DateTime from, TimeSpan extra)
+    void StartBreak(DateTime utc, TimeSpan extra)
     {
         var bonus = TimeSpan.FromSeconds(Math.Floor(Math.Max(0, extra.TotalSeconds) * Option("bonus") / 100));
         var pause = TimeSpan.FromMinutes(Completed % (int)Option("rounds") == 0 ? Option("longBreak") : Option("shortBreak")) + bonus;
-        Begin(PomodoroPhase.Break, pause, from);
+        Begin(PomodoroPhase.Break, pause, utc);
         Raise(bonus > TimeSpan.Zero
             ? Loc.F("pomodoroBreakBonus", Clock(pause), Clock(bonus))
             : Loc.F("pomodoroBreak", (int)pause.TotalMinutes));
     }
 
-    void FinishFocus()
+    void CountFocus()
     {
-        Completed++;
-        if (endsAt.Date != day) (day, Today) = (endsAt.Date, 0);
-        Today++;
-        if (Smart && Idle() < IdleLimit)
-        {
-            Phase = PomodoroPhase.Extra;
-            return;
-        }
-        StartBreak(endsAt, TimeSpan.Zero);
+        var ended = cycle.EndsAt.ToLocalTime().Date;
+        cycle.Completed++;
+        if (ended != cycle.Day) (cycle.Day, cycle.Today) = (ended, 0);
+        cycle.Today++;
     }
 
-    void WatchExtra(DateTime now)
+    void FinishFocus(DateTime utc)
     {
-        var idle = Idle();
-        if (idle >= IdleLimit) StartBreak(now, now - idle - endsAt);
+        CountFocus();
+        if (Smart && Idle() < IdleLimit) cycle.Phase = PomodoroPhase.Extra;
+        else StartBreak(utc, TimeSpan.Zero);
+    }
+
+    bool SleptThrough(DateTime utc)
+    {
+        var total = Slept();
+        var asleep = total - cycle.Slept;
+        cycle.Slept = total;
+        var past = utc - cycle.EndsAt;
+        if (!Smart || asleep < Nap || past <= TimeSpan.Zero) return false;
+        if (Phase == PomodoroPhase.Focus && Running) CountFocus();
+        else if (Phase != PomodoroPhase.Extra) return false;
+        StartBreak(utc, past - asleep);
+        return true;
+    }
+
+    bool Advance(DateTime utc)
+    {
+        if (SleptThrough(utc)) return true;
+        if (Phase == PomodoroPhase.Extra)
+        {
+            var idle = Idle();
+            if (idle < IdleLimit) return false;
+            StartBreak(utc, utc - idle - cycle.EndsAt);
+            return true;
+        }
+        if (!Running || utc < cycle.EndsAt) return false;
+        if (Phase == PomodoroPhase.Focus) FinishFocus(utc);
+        else
+        {
+            if (Option("auto") > 0) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), utc);
+            else (cycle.Phase, cycle.Running) = (PomodoroPhase.Idle, false);
+            Raise(Loc.T("pomodoroFocus"));
+        }
+        return true;
     }
 
     public override void Tick(DateTime now)
     {
-        if (Phase == PomodoroPhase.Extra) WatchExtra(now);
-        else if (Running && now >= endsAt)
-        {
-            if (Phase == PomodoroPhase.Focus) FinishFocus();
-            else
-            {
-                if (Option("auto") > 0) Begin(PomodoroPhase.Focus, TimeSpan.FromMinutes(Focus), endsAt);
-                else (Phase, Running) = (PomodoroPhase.Idle, false);
-                Raise(Loc.T("pomodoroFocus"));
-            }
-        }
+        var utc = now.ToUniversalTime();
+        if (Advance(utc)) Share();
 
         var extra = Phase == PomodoroPhase.Extra;
-        var remaining = Phase == PomodoroPhase.Idle ? TimeSpan.FromMinutes(Focus) : Running ? endsAt - now : left;
+        var remaining = Phase == PomodoroPhase.Idle ? TimeSpan.FromMinutes(Focus) : Running ? cycle.EndsAt - utc : cycle.Left;
         if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
-        Done = Today > 0 && now.Date == day ? Today.ToString(CultureInfo.InvariantCulture) : "";
-        Text = extra ? "+" + Clock(now > endsAt ? now - endsAt : TimeSpan.Zero) : Clock(remaining + TimeSpan.FromMilliseconds(999));
-        Progress = extra ? 1 : Phase == PomodoroPhase.Idle || length <= TimeSpan.Zero ? 0 : 1 - remaining / length;
+        Done = Today > 0 && now.Date == cycle.Day ? Today.ToString(CultureInfo.InvariantCulture) : "";
+        Text = extra ? "+" + Clock(utc > cycle.EndsAt ? utc - cycle.EndsAt : TimeSpan.Zero) : Clock(remaining + TimeSpan.FromMilliseconds(999));
+        Progress = extra ? 1 : Phase == PomodoroPhase.Idle || cycle.Length <= TimeSpan.Zero ? 0 : 1 - remaining / cycle.Length;
         IsBreak = Phase == PomodoroPhase.Break;
         Label = Phase switch
         {
@@ -290,118 +448,334 @@ public sealed partial class PomodoroWidget(string key, WidgetSpec spec) : Widget
     }
 }
 
-public sealed partial class StopwatchWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+public abstract class SavedWidget<T> : WidgetTile
 {
-    protected override CompactFace Compact() => new(Text.Split('.')[0], Label, Glyph: "\uE916", Tip: Label);
+    static event Action<WidgetSpec>? Shared;
 
-    DateTime startedAt;
-    TimeSpan stored;
+    string? read;
+    T state;
 
-    public bool Running { get; private set; }
+    protected SavedWidget(string key, WidgetSpec spec, T empty) : base(key, spec)
+    {
+        state = empty;
+        Shared += OnShared;
+    }
+
+    void OnShared(WidgetSpec changed)
+    {
+        if (ReferenceEquals(changed, Spec)) Poke();
+    }
+
+    public override void Dispose()
+    {
+        Shared -= OnShared;
+        base.Dispose();
+    }
+
+    protected abstract T Read(string? text);
+    protected abstract string Write(T value);
+
+    protected T State
+    {
+        get
+        {
+            if (Spec.Text != read) (read, state) = (Spec.Text, Read(Spec.Text));
+            return state;
+        }
+        set
+        {
+            Spec.Text = Write(value);
+            Save();
+            Share();
+        }
+    }
+
+    protected void Share() => Shared?.Invoke(Spec);
+}
+
+public sealed record StopwatchState(bool Running, TimeSpan Stored, DateTime StartedAt, IReadOnlyList<TimeSpan> Laps)
+{
+    public static readonly StopwatchState Stopped = new(false, TimeSpan.Zero, default, []);
+}
+
+public sealed partial class StopwatchWidget(string key, WidgetSpec spec) : SavedWidget<StopwatchState>(key, spec, StopwatchState.Stopped)
+{
+    public const int MaxLaps = 20;
+    static readonly long MaxMilliseconds = (long)TimeSpan.FromDays(3650).TotalMilliseconds;
+
+    protected override CompactFace Compact() => new(Text.Split('.')[0], Label, Glyph: "\uE916", Tip: Tip);
+
+    protected override StopwatchState Read(string? text) => Parse(text, DateTime.UtcNow);
+    protected override string Write(StopwatchState value) => Format(value);
+
+    public bool Running => State.Running;
+    public IReadOnlyList<TimeSpan> Laps => State.Laps;
+    public bool CanMark => Running && State.Laps.Count < MaxLaps;
     public override DateTime Due(DateTime now) => Running ? now.AddMilliseconds(200) : DateTime.MaxValue;
-    public override bool CanReset => Running || stored > TimeSpan.Zero;
+    public override bool CanReset => Running || State.Stored > TimeSpan.Zero || State.Laps.Count > 0;
 
     [ObservableProperty] string text = "00:00.0";
     [ObservableProperty] string label = "";
+    [ObservableProperty] string tip = "";
 
-    public TimeSpan Elapsed(DateTime now) => stored + (Running ? now - startedAt : TimeSpan.Zero);
+    public TimeSpan Elapsed(DateTime now)
+    {
+        var span = Running ? now.ToUniversalTime() - State.StartedAt : TimeSpan.Zero;
+        return State.Stored + (span > TimeSpan.Zero ? span : TimeSpan.Zero);
+    }
+
+    public static StopwatchState Parse(string? text, DateTime nowUtc)
+    {
+        var parts = (text ?? "").Split('|');
+        if (parts.Length != 4 || !long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var stored) || stored > MaxMilliseconds) return StopwatchState.Stopped;
+        var laps = new List<TimeSpan>();
+        if (parts[3].Length > 0)
+            foreach (var part in parts[3].Split(','))
+            {
+                if (!long.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var lap) || lap > MaxMilliseconds) return StopwatchState.Stopped;
+                laps.Add(TimeSpan.FromMilliseconds(lap));
+            }
+        if (parts[0] == "paused") return new(false, TimeSpan.FromMilliseconds(stored), default, laps);
+        if (parts[0] == "running" && DateTime.TryParseExact(parts[1], "o", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var started))
+            return new(true, TimeSpan.FromMilliseconds(stored), started.ToUniversalTime() < nowUtc ? started.ToUniversalTime() : nowUtc, laps);
+        return StopwatchState.Stopped;
+    }
+
+    public static string Format(StopwatchState s) =>
+        $"{(s.Running ? "running" : "paused")}|{(s.Running ? s.StartedAt.ToString("o", CultureInfo.InvariantCulture) : "")}|{(long)s.Stored.TotalMilliseconds}|{string.Join(',', s.Laps.Select(l => (long)l.TotalMilliseconds))}";
 
     public override void Click(DateTime now)
     {
-        if (Running) stored += now - startedAt;
-        else startedAt = now;
-        Running = !Running;
+        State = Running
+            ? State with { Running = false, Stored = Elapsed(now), StartedAt = default }
+            : State with { Running = true, StartedAt = now.ToUniversalTime() };
+        Tick(now);
+    }
+
+    public void Mark(DateTime now)
+    {
+        if (!CanMark) return;
+        State = State with { Laps = [.. State.Laps, Elapsed(now)] };
         Tick(now);
     }
 
     public override void Reset()
     {
-        Running = false;
-        stored = TimeSpan.Zero;
+        State = StopwatchState.Stopped;
         Tick(DateTime.Now);
     }
+
+    static string Show(TimeSpan t) => t.TotalHours >= 1 ? Clock(t) : $"{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds / 100}";
 
     public override void Tick(DateTime now)
     {
         var t = Elapsed(now);
-        Text = t.TotalHours >= 1 ? Clock(t) : $"{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds / 100}";
+        Text = Show(t);
         Label = Running ? Loc.T("stopwatch") : t > TimeSpan.Zero ? Loc.T("paused") : Loc.T("stopwatchStart");
+        Tip = string.Join('\n', State.Laps.Select((lap, i) => Loc.F("stopwatchLapTip", i + 1, Show(lap))).TakeLast(3).Prepend(Label));
     }
 }
 
-public sealed partial class TimerWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+public sealed record TimerState(bool Started, bool Running, DateTime EndsAt, TimeSpan Left, int Minutes)
 {
+    public static readonly TimerState Idle = new(false, false, default, TimeSpan.Zero, 0);
+}
+
+public sealed partial class TimerWidget(string key, WidgetSpec spec) : SavedWidget<TimerState>(key, spec, TimerState.Idle)
+{
+    const int MaxMinutes = 180;
+
     protected override CompactFace Compact() => new(Text, Label, Ring: Progress, Tip: Label);
 
-    DateTime endsAt;
-    TimeSpan left;
-    int minutes = Math.Clamp(spec.Minutes ?? 10, 1, 180);
+    protected override TimerState Read(string? text) => Parse(text, DateTime.UtcNow);
+    protected override string Write(TimerState value) => Format(value);
 
-    public bool Running { get; private set; }
+    int Chosen => Math.Clamp(Spec.Minutes ?? 10, 1, MaxMinutes);
+
+    public bool Running => State.Running;
+    public bool Started => State.Started;
     public override bool KeepsTime => Running;
-    public override DateTime Due(DateTime now) => Running ? NextSecond(now, endsAt - now) : DateTime.MaxValue;
-    public bool Started { get; private set; }
+    public override DateTime Due(DateTime now) => Running ? NextSecond(now, State.EndsAt - now.ToUniversalTime()) : DateTime.MaxValue;
     public override bool CanReset => Started;
 
     [ObservableProperty] string text = "";
     [ObservableProperty] string label = "";
     [ObservableProperty] double progress;
 
-    protected override void OnApply()
+    public static TimerState Parse(string? text, DateTime nowUtc)
     {
-        if (!Started) minutes = Math.Clamp(Spec.Minutes ?? minutes, 1, 180);
+        var parts = (text ?? "").Split('|');
+        if (parts.Length != 3 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) || minutes is < 1 or > MaxMinutes) return TimerState.Idle;
+        var total = TimeSpan.FromMinutes(minutes);
+        if (parts[0] == "running" && DateTime.TryParseExact(parts[1], "o", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var ends))
+            return new(true, true, ends.ToUniversalTime() < nowUtc + total ? ends.ToUniversalTime() : nowUtc + total, TimeSpan.Zero, minutes);
+        if (parts[0] == "paused" && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var left) && left <= (long)total.TotalMilliseconds)
+            return new(true, false, default, TimeSpan.FromMilliseconds(left), minutes);
+        return TimerState.Idle;
     }
+
+    public static string Format(TimerState s) => !s.Started ? "idle"
+        : s.Running ? $"running|{s.EndsAt.ToString("o", CultureInfo.InvariantCulture)}|{s.Minutes}"
+        : $"paused|{(long)s.Left.TotalMilliseconds}|{s.Minutes}";
 
     public override void Click(DateTime now)
     {
-        if (!Started)
-        {
-            Started = Running = true;
-            endsAt = now.AddMinutes(minutes);
-        }
-        else if (Running)
-        {
-            left = endsAt - now;
-            Running = false;
-        }
-        else
-        {
-            endsAt = now + left;
-            Running = true;
-        }
+        var utc = now.ToUniversalTime();
+        if (!Started) State = new(true, true, utc.AddMinutes(Chosen), TimeSpan.Zero, Chosen);
+        else if (Running) State = State with { Running = false, EndsAt = default, Left = TimeSpan.FromTicks(Math.Max(0, (State.EndsAt - utc).Ticks)) };
+        else State = State with { Running = true, EndsAt = utc + State.Left, Left = TimeSpan.Zero };
         Tick(now);
     }
 
     public override void Reset()
     {
-        Started = Running = false;
+        State = TimerState.Idle;
         Tick(DateTime.Now);
     }
 
     public override bool Wheel(int steps)
     {
         if (Started) return false;
-        minutes = Math.Clamp(minutes + steps, 1, 180);
-        Spec.Minutes = minutes;
+        Spec.Minutes = Math.Clamp(Chosen + steps, 1, MaxMinutes);
         Save();
+        Share();
         Tick(DateTime.Now);
         return true;
     }
 
     public override void Tick(DateTime now)
     {
-        if (Running && now >= endsAt)
+        var utc = now.ToUniversalTime();
+        if (Running && utc >= State.EndsAt)
         {
-            Started = Running = false;
-            Raise(Loc.F("timerDone", minutes));
+            var ended = State;
+            State = TimerState.Idle;
+            Raise(Loc.F("timerEnded", ended.Minutes, ended.EndsAt.ToLocalTime().ToString("HH:mm", Loc.Instance.Culture)));
         }
-        var total = TimeSpan.FromMinutes(minutes);
-        var remaining = !Started ? total : Running ? endsAt - now : left;
+        var total = TimeSpan.FromMinutes(Started ? State.Minutes : Chosen);
+        var remaining = !Started ? total : Running ? State.EndsAt - utc : State.Left;
         if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
         Text = Clock(remaining + TimeSpan.FromMilliseconds(999));
         Progress = Started ? 1 - remaining / total : 0;
         Label = !Started ? Loc.T("timerHint") : Running ? Loc.T("timer") : Loc.T("paused");
     }
+}
+
+public sealed partial class IntervalWidget(string key, WidgetSpec spec) : SavedWidget<IntervalState>(key, spec, IntervalState.Idle)
+{
+    protected override CompactFace Compact() => new(Text, PhaseText.Replace(' ', '\n'), Ring: Progress, Tip: Label);
+
+    protected override IntervalState Read(string? text) => Intervals.Parse(text, DateTime.UtcNow);
+    protected override string Write(IntervalState value) => Intervals.Format(value);
+
+    int? lastStep;
+
+    public event Action? Chimed;
+
+    public bool Running => State.Running;
+    public bool Started => State.Started;
+    public IntervalPhase? Phase { get; private set; }
+    public string PhaseText { get; private set; } = "";
+    public override bool HasPanel => true;
+    public override bool KeepsTime => Running;
+    public override bool CanReset => Started;
+
+    [ObservableProperty] string text = "";
+    [ObservableProperty] string label = "";
+    [ObservableProperty] double progress;
+
+    IntervalPlan Chosen => new((int)Option("prepare"), (int)Option("work"), (int)Option("rest"), (int)Option("sets"));
+
+    public override DateTime Due(DateTime now)
+    {
+        if (!Running) return DateTime.MaxValue;
+        var plan = State.Plan!;
+        var elapsed = Intervals.Elapsed(State, now.ToUniversalTime());
+        return NextSecond(now, Intervals.End(plan, elapsed) - elapsed);
+    }
+
+    public void Start(DateTime now)
+    {
+        State = Intervals.Start(Chosen, now.ToUniversalTime());
+        Tick(now);
+    }
+
+    public void Pause(DateTime now)
+    {
+        if (!Running) return;
+        State = Intervals.Pause(State, now.ToUniversalTime());
+        Tick(now);
+    }
+
+    public void Resume(DateTime now)
+    {
+        if (!Started || Running) return;
+        State = Intervals.Resume(State, now.ToUniversalTime());
+        Tick(now);
+    }
+
+    public void Skip(DateTime now)
+    {
+        if (!Started) return;
+        var utc = now.ToUniversalTime();
+        var next = Intervals.Skip(State, utc);
+        if (Intervals.Elapsed(next, utc) >= Intervals.Total(next.Plan!)) Finish();
+        else State = next;
+        Tick(now);
+    }
+
+    public override void Reset()
+    {
+        State = IntervalState.Idle;
+        Tick(DateTime.Now);
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var utc = now.ToUniversalTime();
+        if (Started && Intervals.Elapsed(State, utc) >= Intervals.Total(State.Plan!)) Finish();
+        Show(utc);
+    }
+
+    void Finish()
+    {
+        State = IntervalState.Idle;
+        Raise(Loc.T("intervalDone"));
+    }
+
+    void Show(DateTime utc)
+    {
+        var state = State;
+        if (!state.Started)
+        {
+            lastStep = null;
+            Phase = null;
+            PhaseText = "";
+            var total = Intervals.Total(Chosen);
+            Text = Clock(total);
+            Progress = 0;
+            Label = Loc.T("intervalHint");
+            return;
+        }
+        var plan = state.Plan!;
+        var elapsed = Intervals.Elapsed(state, utc);
+        var index = Intervals.Index(plan, elapsed);
+        if (lastStep is { } previous && previous != index) Chimed?.Invoke();
+        lastStep = index;
+        var step = Intervals.Steps(plan)[index];
+        Phase = step.Phase;
+        PhaseText = PhaseName(step, plan.Sets);
+        Text = Clock(step.Start + step.Length - elapsed + TimeSpan.FromMilliseconds(999));
+        Progress = elapsed / Intervals.Total(plan);
+        Label = state.Running ? PhaseText : $"{PhaseText} · {Loc.T("paused")}";
+    }
+
+    static string PhaseName(IntervalStep step, int sets) => step.Phase switch
+    {
+        IntervalPhase.Work => Loc.F("intervalWork", step.Series, sets),
+        IntervalPhase.Rest => Loc.F("intervalRest", step.Series, sets),
+        _ => Loc.T("intervalPrepare")
+    };
 }
 
 public sealed partial class CountdownWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
@@ -452,6 +826,7 @@ public sealed partial class CountdownWidget(string key, WidgetSpec spec) : Widge
         Text = days.ToString(CultureInfo.InvariantCulture);
         Label = days switch
         {
+            0 when Target(Spec.Date, now) < now.Date => name.Length > 0 ? Loc.F("wasPast", name) : Loc.T("datePast"),
             0 => name.Length > 0 ? Loc.F("todayIs", name) : Loc.T("today"),
             1 => name.Length > 0 ? Loc.F("dayTo", name) : Loc.T("dayLeft"),
             _ => name.Length > 0 ? Loc.F("daysTo", name) : Loc.T("daysLeft")
@@ -538,10 +913,18 @@ public sealed partial class BatteryWidget : WidgetTile
     protected override CompactFace Compact() => new(Text, Ring: Level, Tip: Tip);
 
     public BatteryWidget(string key, WidgetSpec spec) : base(key, spec) =>
-        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
-        {
-            if (e.Mode == Microsoft.Win32.PowerModes.StatusChange) System.Windows.Application.Current?.Dispatcher.BeginInvoke(Poke);
-        };
+        Microsoft.Win32.SystemEvents.PowerModeChanged += PowerChanged;
+
+    void PowerChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.StatusChange) System.Windows.Application.Current?.Dispatcher.BeginInvoke(Poke);
+    }
+
+    public override void Dispose()
+    {
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
+        base.Dispose();
+    }
 
     public override DateTime Due(DateTime now) => Present ? now.AddMinutes(1) : DateTime.MaxValue;
 
@@ -561,6 +944,198 @@ public sealed partial class BatteryWidget : WidgetTile
         Level = battery.Present ? battery.Percent / 100.0 : 1;
         Glyph = battery.Present ? SystemTile.BatteryGlyphFor(battery.Percent, battery.Charging) : "\uE945";
         Tip = SystemTile.DescribeBattery(battery);
+    }
+}
+
+public sealed partial class DiskWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string DiskGlyph = "\uEDA2";
+    const double LowShare = 0.10, RecoverShare = 0.12;
+
+    static readonly HashSet<string> Warned = new(StringComparer.OrdinalIgnoreCase);
+    bool reading;
+
+    [ObservableProperty] string tip = "";
+
+    public event Action? Changed;
+
+    public IReadOnlyList<Disk> Found { get; private set; } = [];
+    public Disk? Shown => Disks.Shown(Found, Spec.Text);
+
+    protected override CompactFace Compact() => Shown is { } disk
+        ? new(disk.Letter, Ring: disk.Used, Alert: disk.FreeShare < LowShare, Tip: Tip)
+        : new("", Glyph: DiskGlyph, Tip: Tip, Dim: true);
+
+    public override DateTime Due(DateTime now) => now.AddSeconds(60);
+    public override bool HasPanel => true;
+
+    public override void Tick(DateTime now) => Reread();
+
+    public async void Reread()
+    {
+        if (reading) return;
+        reading = true;
+        try { Show(await Disks.ReadAsync(Disks.Drives)); }
+        finally { reading = false; }
+    }
+
+    public void Show(IReadOnlyList<Disk> disks)
+    {
+        Found = disks;
+        var culture = Loc.Instance.Culture;
+        if (Shown is { } disk)
+        {
+            Tip = $"{disk.Letter} {Loc.F("diskSpace", Disks.Size(disk.Free, culture), Disks.Size(disk.Total, culture))}";
+            Warn(disk);
+        }
+        else Tip = Loc.T("diskNone");
+        RefreshFace();
+        Changed?.Invoke();
+    }
+
+    public void Choose(string root)
+    {
+        Spec.Text = root;
+        Save();
+        Show(Found);
+    }
+
+    void Warn(Disk disk)
+    {
+        if (disk.FreeShare >= RecoverShare) Warned.Remove(disk.Root);
+        else if (disk.FreeShare < LowShare && Warned.Add(disk.Root))
+            Raise(Loc.F("diskLow", disk.Letter, Disks.Size(disk.Free, Loc.Instance.Culture)));
+    }
+}
+
+public sealed partial class ShotsWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string ShotsGlyph = "\uE722";
+
+    protected override CompactFace Compact() => new("", Glyph: ShotsGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public void Copy(string path)
+    {
+        try
+        {
+            if (Screenshots.Load(path) is not { } image) return;
+            System.Windows.Clipboard.SetImage(image);
+            Confirm(Loc.T("shotCopied"));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("widget_shots");
+}
+
+public sealed partial class PhotosWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string PhotosGlyph = "\uE8B9";
+
+    PhotoDeck? deck;
+    int generation;
+    DateTime shownAt;
+
+    public event Action? Changed;
+
+    public System.Windows.Media.ImageSource? Image { get; private set; }
+    public string? Current { get; private set; }
+    public string Folder => string.IsNullOrWhiteSpace(Spec.Text) ? Photos.DefaultFolder() : Spec.Text;
+
+    protected override CompactFace Compact() => new("", Image: Image, Glyph: Image is null ? PhotosGlyph : null, Tip: Loc.T("widget_photos"));
+
+    public override bool HasPanel => true;
+    int Period => (int)Option(Photos.PeriodKey);
+
+    public override DateTime Due(DateTime now) => Photos.NextTurn(shownAt, Period);
+
+    public override void Tick(DateTime now)
+    {
+        if (Photos.Due(now, shownAt, Period)) Show(1);
+    }
+
+    public override bool Wheel(int steps)
+    {
+        Show(steps > 0 ? -1 : 1);
+        return true;
+    }
+
+    public void Step(int direction) => Show(direction);
+
+    public void Choose(string folder)
+    {
+        Spec.Text = folder;
+        Save();
+        deck = null;
+        Show(1);
+    }
+
+    async void Show(int direction)
+    {
+        var gen = ++generation;
+        shownAt = DateTime.Now;
+        var folder = Folder;
+        var tries = 0;
+        do
+        {
+            if (deck is null || direction > 0 && deck.PassDone)
+            {
+                var files = await Task.Run(() => Photos.Files(folder));
+                if (gen != generation) return;
+                if (deck is null) deck = new PhotoDeck(files, Random.Shared);
+                else deck.Refill(files);
+            }
+            var file = direction < 0 ? deck.Previous() : deck.Next();
+            if (file is null) break;
+            var image = await Task.Run(() => Photos.Load(file));
+            if (gen != generation) return;
+            if (image is null) continue;
+            (Image, Current) = (image, file);
+            Refresh();
+            return;
+        }
+        while (++tries < deck.Count);
+        deck = null;
+        (Image, Current) = (null, null);
+        Refresh();
+    }
+
+    void Refresh()
+    {
+        RefreshFace();
+        Changed?.Invoke();
+    }
+}
+
+public sealed partial class UsageWidget(string key, WidgetSpec spec, UsageMeter meter) : WidgetTile(key, spec)
+{
+    public const string UsageGlyph = "\uE81C";
+
+    string shown = "";
+
+    [ObservableProperty] string tip = "";
+
+    protected override CompactFace Compact() => new(shown, Glyph: UsageGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+
+    public override void Tick(DateTime now)
+    {
+        var day = DateOnly.FromDateTime(now);
+        var total = meter.Data.Total(day);
+        shown = AppUsage.Short(total);
+        Tip = meter.Data.Top(day, 1) is [var top]
+            ? Loc.F("usageTip", AppUsage.Long(total), UsageMeter.Friendly(top.App))
+            : Loc.T("usageEmpty");
+        RefreshFace();
     }
 }
 
@@ -645,6 +1220,13 @@ public sealed partial class ClaudeWidget : WidgetTile
         ClaudeUsage.Shared.Updated += Poke;
         ClaudeSessions.Shared.Changed += Poke;
         ClaudeSessions.Shared.Watch();
+    }
+
+    public override void Dispose()
+    {
+        ClaudeUsage.Shared.Updated -= Poke;
+        ClaudeSessions.Shared.Changed -= Poke;
+        base.Dispose();
     }
 
     static readonly TimeSpan Recent = TimeSpan.FromMinutes(2);
@@ -759,6 +1341,12 @@ public sealed partial class MusicWidget : WidgetTile
         Show();
     }
 
+    public override void Dispose()
+    {
+        MediaSessions.Shared.Changed -= Show;
+        base.Dispose();
+    }
+
     public override bool HasPanel => true;
 
     [ObservableProperty] string title = "";
@@ -772,6 +1360,25 @@ public sealed partial class MusicWidget : WidgetTile
     [ObservableProperty] bool idle = true;
     [ObservableProperty] string toggleGlyph = "\uE768";
     [ObservableProperty] string tip = "";
+
+    const string LyricsKey = "lyrics";
+    const string LyricsAllowedKey = "lyricsOk";
+
+    public bool LyricsOn => Spec.Get(LyricsKey, 0) == 1;
+
+    public bool LyricsAllowed => Spec.Get(LyricsAllowedKey, 0) == 1;
+
+    public void SetLyrics(bool on)
+    {
+        Spec.Set(LyricsKey, on ? 1 : 0);
+        Save();
+    }
+
+    public void AllowLyrics()
+    {
+        Spec.Set(LyricsAllowedKey, 1);
+        Save();
+    }
 
     public override DateTime Due(DateTime now) => Playing && HasProgress ? now.AddSeconds(1) : DateTime.MaxValue;
 
@@ -804,7 +1411,7 @@ public sealed partial class MusicWidget : WidgetTile
         HasProgress = Progress >= 0;
     }
 
-    static readonly System.Windows.Media.Brush Plate = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2D, 0x2F, 0x3A));
+    static readonly System.Windows.Media.Brush Plate = (System.Windows.Media.Brush)new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2D, 0x2F, 0x3A)).GetAsFrozen();
 
     public static System.Windows.Media.ImageSource? Smear(System.Windows.Media.ImageSource? cover)
     {
@@ -869,7 +1476,7 @@ public sealed partial class WeatherWidget : WidgetTile
         Place = report.Place;
         Day = report.Day;
         Stale = Service.Status != WeatherStatus.Ok;
-        Tip = $"{report.Place} · {Condition} · {Temp}";
+        Tip = $"{report.Place} · {Condition} · {Temp}" + (Weather.RainNote(report) is { } rain ? $" · {rain}" : "");
     }
 
     public static string StatusKey(WeatherStatus status) => status switch
@@ -890,6 +1497,12 @@ public sealed partial class MicWidget : WidgetTile
     {
         Audio.Watch();
         Audio.Changed += Poke;
+    }
+
+    public override void Dispose()
+    {
+        Audio.Changed -= Poke;
+        base.Dispose();
     }
 
     public override DateTime Due(DateTime now) => DateTime.MaxValue;
@@ -996,6 +1609,8 @@ public sealed partial class TodoWidget(string key, WidgetSpec spec) : WidgetTile
 
     public IReadOnlyList<TodoItem> Items => Parse(Spec.Text);
 
+    public string Draft { get; set; } = "";
+
     public static List<TodoItem> Parse(string? text) =>
         (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(line => line.StartsWith(DoneMark.Trim(), StringComparison.OrdinalIgnoreCase) ? new TodoItem(line[3..].Trim(), true)
@@ -1025,6 +1640,1337 @@ public sealed partial class TodoWidget(string key, WidgetSpec spec) : WidgetTile
         Progress = items.Count == 0 ? 0 : (double)(items.Count - Left) / items.Count;
         Count = items.Count == 0 ? Loc.T("todoEmpty") : Left == 0 ? Loc.T("todoAllDone") : Loc.F(Left == 1 ? "todoLeftOne" : "todoLeft", Left);
         Tip = Next.Length > 0 ? $"{Count} · {Next}" : Count;
+    }
+}
+
+public sealed partial class WaterWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    const int MaxCups = 99;
+
+    protected override CompactFace Compact() => new(Text, Label, Ring: Value, Tip: Tip);
+
+    public override bool CanReset => Parse(Spec.Text, DateTime.Now) > 0;
+    public override DateTime Due(DateTime now) => now.Date.AddDays(1);
+
+    [ObservableProperty] string text = "0";
+    [ObservableProperty] string label = "";
+    [ObservableProperty] double value;
+    [ObservableProperty] string tip = "";
+
+    int Goal => (int)Option("goal");
+
+    public static int Parse(string? text, DateTime today)
+    {
+        var parts = (text ?? "").Split('|');
+        return parts.Length == 2 && parts[0] == Day(today) && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var cups) ? Math.Min(cups, MaxCups) : 0;
+    }
+
+    public static string Format(int cups, DateTime today) => $"{Day(today)}|{cups}";
+
+    static string Day(DateTime today) => today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public override void Click(DateTime now) => Add(1, now);
+
+    public override bool Wheel(int steps)
+    {
+        Add(steps, DateTime.Now);
+        return true;
+    }
+
+    public override void Reset() => Add(-MaxCups, DateTime.Now);
+
+    void Add(int steps, DateTime now)
+    {
+        var before = Parse(Spec.Text, now);
+        var after = Math.Clamp(before + steps, 0, MaxCups);
+        if (after == before) return;
+        Spec.Text = Format(after, now);
+        Save();
+        Tick(now);
+        RefreshFace();
+        if (before < Goal && after >= Goal) Raise(Loc.F("waterGoal", Goal));
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var cups = Parse(Spec.Text, now);
+        Text = cups.ToString(CultureInfo.InvariantCulture);
+        Label = Loc.F("waterOf", Goal);
+        Value = Math.Min(1, (double)cups / Goal);
+        Tip = Loc.F("waterTip", cups, Goal);
+    }
+}
+
+public sealed partial class KeepAwakeWidget : WidgetTile
+{
+    public const string CupGlyph = "\uEC32";
+    readonly KeepAwake keep;
+
+    public KeepAwakeWidget(string key, WidgetSpec spec, KeepAwake keep) : base(key, spec)
+    {
+        this.keep = keep;
+        keep.Changed += Poke;
+    }
+
+    public override void Dispose()
+    {
+        keep.Changed -= Poke;
+        base.Dispose();
+    }
+
+    protected override CompactFace Compact() => new(Remaining, Glyph: CupGlyph, Dim: !keep.On, Tip: Tip);
+
+    [ObservableProperty] string remaining = "";
+    [ObservableProperty] string tip = "";
+
+    public override bool KeepsTime => keep.Until is not null;
+    public override DateTime Due(DateTime now) =>
+        keep.Until?.ToLocalTime() is { } end ? (end < NextMinute(now) ? end : NextMinute(now)) : DateTime.MaxValue;
+
+    public override void Click(DateTime now)
+    {
+        keep.Toggle();
+        Tick(now);
+        RefreshFace();
+    }
+
+    public override bool Wheel(int steps)
+    {
+        if (!keep.On) return false;
+        keep.Wheel(steps, DateTime.Now);
+        Tick(DateTime.Now);
+        RefreshFace();
+        return true;
+    }
+
+    public override void Tick(DateTime now)
+    {
+        if (keep.Expire(now)) Raise(Loc.T("awakeEnded"));
+        Remaining = keep.Until is { } end ? Left(end - now.ToUniversalTime()) : "";
+        Tip = !keep.On ? Loc.T("awakeHint")
+            : keep.Until is { } until ? Loc.F("awakeUntil", until.ToLocalTime().ToString("HH:mm", Loc.Instance.Culture))
+            : Loc.T("awakeForever");
+    }
+
+    static string Left(TimeSpan left)
+    {
+        var minutes = (int)Math.Ceiling(left.TotalMinutes);
+        return minutes >= 60 ? $"{minutes / 60}h{minutes % 60:00}" : $"{minutes}m";
+    }
+}
+
+public sealed partial class PowerWidget : WidgetTile
+{
+    public const string PowerGlyph = "\uE7E8";
+    readonly Power power;
+
+    public PowerWidget(string key, WidgetSpec spec, Power power) : base(key, spec)
+    {
+        this.power = power;
+        power.Changed += Poke;
+    }
+
+    public override void Dispose()
+    {
+        power.Changed -= Poke;
+        base.Dispose();
+    }
+
+    public override bool HasPanel => true;
+    protected override CompactFace Compact() => new(Remaining, Glyph: PowerGlyph, Tip: Tip);
+
+    [ObservableProperty] string remaining = "";
+    [ObservableProperty] string tip = "";
+
+    public PowerAction? Pending => power.Pending(power.Now);
+
+    public TimeSpan ConfirmLeft => power.ConfirmLeft(power.Now);
+
+    public DateTime? ShutdownAt => power.Left(power.Now) is { } left ? DateTime.Now + left : null;
+
+    public PowerAction? ScheduledAction => power.ScheduledAction;
+
+    public TimeSpan? Left => power.Left(power.Now);
+
+    public bool Postponed => power.Postponed;
+
+    public event Action? CountChanged
+    {
+        add => power.Changed += value;
+        remove => power.Changed -= value;
+    }
+
+    public static string ActionKey(PowerAction action) => action switch
+    {
+        PowerAction.Lock => "powerLock",
+        PowerAction.Suspend => "powerSuspend",
+        PowerAction.SignOut => "powerSignOut",
+        PowerAction.Restart => "powerRestart",
+        _ => "powerShutdown"
+    };
+
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    public override void Tick(DateTime now)
+    {
+        Remaining = power.Left(power.Now) is { } left ? $"{(int)Math.Ceiling(left.TotalMinutes)}m" : "";
+        Tip = ShutdownAt is { } at && ScheduledAction is { } action
+            ? Loc.F("powerAt", Loc.T(ActionKey(action)), at.ToString("HH:mm", Loc.Instance.Culture))
+            : Loc.T("powerHint");
+    }
+
+    public void Press(PowerAction action) => power.Press(action, power.Now);
+
+    public void Schedule(PowerAction action, int minutes) => power.Schedule(action, minutes, power.Now);
+
+    public void Extend() => power.Extend(power.Now);
+
+    public void Cancel() => power.Cancel();
+}
+
+public sealed partial class ColorPickWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string EyedropperGlyph = "\uEF3C";
+    const int Keep = 8;
+
+    protected override CompactFace Compact() => new(Code, Glyph: HasColor ? null : EyedropperGlyph, Tip: Tip);
+
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string code = "";
+    [ObservableProperty] System.Windows.Media.Brush? swatch;
+    [ObservableProperty] bool hasColor;
+    [ObservableProperty] string tip = "";
+
+    public static string Hex(int r, int g, int b) => $"#{r:X2}{g:X2}{b:X2}";
+
+    static bool IsHex(string text) => Regex.IsMatch(text, "^#[0-9A-Fa-f]{6}$");
+
+    public static List<string> Parse(string? text) =>
+        (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(IsHex).Select(c => c.ToUpperInvariant()).Distinct().Take(Keep).ToList();
+
+    public static string Add(string? text, string hex)
+    {
+        var colors = Parse(text);
+        if (IsHex(hex))
+        {
+            colors.Remove(hex.ToUpperInvariant());
+            colors.Insert(0, hex.ToUpperInvariant());
+        }
+        return string.Join(' ', colors.Take(Keep));
+    }
+
+    public void Pick(string hex)
+    {
+        Spec.Text = Add(Spec.Text, hex);
+        Save();
+        Tick(DateTime.Now);
+        RefreshFace();
+        try
+        {
+            System.Windows.Clipboard.SetDataObject(hex, true);
+            Confirm(Loc.F("colorCopied", hex));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var colors = Parse(Spec.Text);
+        HasColor = colors.Count > 0;
+        Code = HasColor ? colors[0] : "";
+        Swatch = HasColor ? new System.Windows.Media.SolidColorBrush(WidgetLooks.Hex(colors[0])) : null;
+        Tip = HasColor ? Loc.F("colorPickRecent", string.Join(" ", colors)) : Loc.T("colorPickHint");
+    }
+}
+
+public sealed partial class TextGrabWidget(string key, WidgetSpec spec, TextGrabHistory history, Func<System.Drawing.Bitmap, Task<ScreenRead>> read, Func<string, bool> copy) : WidgetTile(key, spec)
+{
+    public const string ScanGlyph = "\uE8FE";
+    static int latest;
+
+    protected override CompactFace Compact() => new("", Glyph: ScanGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public IReadOnlyList<string> Recent => history.Items;
+
+    public void Clear() => history.Clear();
+
+    public async Task Capture(System.Drawing.Bitmap area)
+    {
+        var ticket = ++latest;
+        ScreenRead result;
+        try { result = await read(area); }
+        catch (Exception e)
+        {
+            App.Log(e);
+            if (ticket == latest) Fail();
+            return;
+        }
+        finally { area.Dispose(); }
+
+        if (result.Text.Length > 0) history.Add(result.Text);
+        if (ticket != latest) return;
+        if (!result.HasLanguage) Confirm(Loc.T("textGrabNoLanguage"));
+        else if (result.Text.Length == 0) Confirm(Loc.T("textGrabNone"));
+        else CopyText(result.Text);
+    }
+
+    public void Fail() => Confirm(Loc.T("textGrabFailed"));
+
+    public void CopyText(string text) =>
+        Confirm(copy(text) ? Loc.F("textGrabCopied", TextGrab.Preview(text)) : Loc.T("colorCopyBusy"));
+
+    public override void Tick(DateTime now) => Tip = Loc.T("textGrabHint");
+}
+
+public sealed record SnippetItem(string Name = "", string Text = "");
+
+public sealed partial class SnippetsWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const int MaxItems = 30, MaxText = 4000;
+    public const string CopyGlyph = "\uE8C8";
+    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    protected override CompactFace Compact() => new("", Glyph: CopyGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public (SnippetItem? Original, SnippetItem Item)? Draft { get; set; }
+
+    public IReadOnlyList<SnippetItem> Items => Parse(Spec.Text);
+
+    public static List<SnippetItem> Parse(string? text)
+    {
+        try
+        {
+            return (JsonSerializer.Deserialize<List<SnippetItem>>(text ?? "[]", Json) ?? [])
+                .Where(i => i?.Text is { Length: > 0 and <= MaxText })
+                .Take(MaxItems).Select(i => i with { Name = i.Name ?? "" }).ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    public static string? Format(IEnumerable<SnippetItem> items)
+    {
+        var list = items.ToList();
+        return list.Count == 0 ? null : JsonSerializer.Serialize(list, Json);
+    }
+
+    public static bool Fits(IEnumerable<SnippetItem> items)
+    {
+        var list = items.ToList();
+        return list.Count <= MaxItems && list.All(i => i.Text.Length <= MaxText);
+    }
+
+    public static string Label(SnippetItem item) =>
+        item.Name.Trim() is { Length: > 0 } name ? name : item.Text.Trim().Split('\n')[0].Trim();
+
+    public bool Set(IEnumerable<SnippetItem> items)
+    {
+        var list = items.ToList();
+        if (!Fits(list)) return false;
+        Spec.Text = Format(list);
+        Save();
+        Tick(DateTime.Now);
+        RefreshFace();
+        return true;
+    }
+
+    public void Copy(SnippetItem item)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetDataObject(item.Text, true);
+            Confirm(Loc.T("snippetCopied"));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("snippetsHint");
+}
+
+public sealed partial class ClipboardWidget(string key, WidgetSpec spec, ClipHistory history) : WidgetTile(key, spec)
+{
+    public const int MaxPins = 10;
+    public const string ClipGlyph = "\uE77F";
+
+    protected override CompactFace Compact() => new("", Glyph: ClipGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public IReadOnlyList<string> Pins => SnippetsWidget.Parse(Spec.Text).Select(i => i.Text).Take(MaxPins).ToList();
+
+    public IReadOnlyList<string> Recent
+    {
+        get
+        {
+            var pins = Pins;
+            return history.Items.Where(t => !pins.Contains(t)).ToList();
+        }
+    }
+
+    public static string Label(string text) => SnippetsWidget.Label(new SnippetItem("", text));
+
+    public static bool Fits(IEnumerable<string> pins)
+    {
+        var list = pins.Select(t => new SnippetItem("", t)).ToList();
+        return list.Count <= MaxPins && SnippetsWidget.Fits(list);
+    }
+
+    public bool SetPinned(string text, bool pinned)
+    {
+        var pins = Pins.Where(p => p != text).ToList();
+        if (pinned) pins.Add(text);
+        if (!Fits(pins)) return false;
+        Spec.Text = SnippetsWidget.Format(pins.Select(t => new SnippetItem("", t)));
+        Save();
+        return true;
+    }
+
+    public void Forget(string text)
+    {
+        SetPinned(text, false);
+        if (history.Items.ToList().IndexOf(text) is var at and >= 0) history.Remove(at);
+    }
+
+    public void Clear() => history.Clear();
+
+    public void Copy(string text)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetDataObject(text, true);
+            Confirm(Loc.T("snippetCopied"));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("clipHint");
+}
+
+public sealed partial class UnitsWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string UnitsGlyph = "\uE8CB";
+
+    protected override CompactFace Compact() => new("", Glyph: UnitsGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public (Quantity Kind, string From, string To) Pair => Units.Read(Spec.Text);
+
+    public void Set(Quantity kind, string from, string to)
+    {
+        Spec.Text = $"{kind.Id} {from} {to}";
+        Save();
+    }
+
+    public void Copy(string text)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetDataObject(text, true);
+            Confirm(Loc.F("unitsCopied", text));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("unitsHint");
+}
+
+public sealed partial class CalcWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string CalcGlyph = "\uE8EF";
+    const int Capacity = 5;
+
+    readonly List<string> recent = [];
+
+    protected override CompactFace Compact() => new("", Glyph: CalcGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public IReadOnlyList<string> Recent => recent;
+
+    public void Remember(string expression)
+    {
+        recent.Remove(expression);
+        recent.Insert(0, expression);
+        if (recent.Count > Capacity) recent.RemoveAt(Capacity);
+    }
+
+    public void Copy(string text)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetDataObject(text, true);
+            Confirm(Loc.F("calcCopied", text));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("calcHint");
+}
+
+public sealed partial class PasswordWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string PasswordGlyph = "\uE72E";
+
+    protected override CompactFace Compact() => new("", Glyph: PasswordGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public PasswordOptions Options => Passwords.Read(Spec.Text);
+
+    public void Set(PasswordOptions options)
+    {
+        Spec.Text = Passwords.Format(options);
+        Save();
+    }
+
+    public void Copy(string text)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetDataObject(Passwords.Package(text), true);
+            Confirm(Loc.T("passwordCopied"));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("passwordHint");
+}
+
+public sealed partial class QrWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string QrGlyph = "\uED14";
+
+    protected override CompactFace Compact() => new("", Glyph: QrGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    [ObservableProperty] string tip = "";
+
+    public void Copy(bool[,] modules)
+    {
+        try
+        {
+            var span = QrCode.Span(modules);
+            System.Windows.Clipboard.SetImage(QrCode.Render(modules, (512 + span - 1) / span));
+            Confirm(Loc.T("qrCopied"));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            Confirm(Loc.T("colorCopyBusy"));
+        }
+    }
+
+    public override void Tick(DateTime now) => Tip = Loc.T("qrHint");
+}
+
+public sealed partial class ReminderWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string BellGlyph = "\uEA8F";
+
+    protected override CompactFace Compact() => new("", Glyph: BellGlyph, Tip: Tip);
+
+    public override bool HasPanel => true;
+    public override bool KeepsTime => Items.Count > 0;
+    public override DateTime Due(DateTime now) => Reminders.Due(Items);
+
+    [ObservableProperty] string next = "";
+    [ObservableProperty] string tip = "";
+
+    public IReadOnlyList<Reminder> Items => Reminders.Parse(Spec.Text);
+
+    public void Set(IEnumerable<Reminder> items)
+    {
+        Spec.Text = Reminders.Format(items);
+        Save();
+        Tick(DateTime.Now);
+        RefreshFace();
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var (kept, fired) = Reminders.Fire(Items, now);
+        if (fired.Count > 0)
+        {
+            Spec.Text = Reminders.Format(kept);
+            Save();
+        }
+        if (fired.Count > 0) Raise(string.Join('\n', fired));
+        var first = kept.MinBy(r => r.At);
+        Next = first is null ? "" : first.At.ToString("HH:mm", CultureInfo.InvariantCulture);
+        Tip = first is null ? Loc.T("remindersHint") : $"{Next} · {first.Text}";
+    }
+}
+
+public sealed partial class HabitWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string HabitGlyph = "\uE787";
+
+    DateOnly day;
+
+    [ObservableProperty] string tip = "";
+
+    public event Action? Changed;
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => now.Date.AddDays(1);
+
+    public List<Habit> Read(DateOnly today) => Habits.Parse(Spec.Text, today);
+
+    protected override CompactFace Compact()
+    {
+        var items = Read(day);
+        if (items.Count == 0) return new("", Glyph: HabitGlyph, Tip: Tip);
+        var done = items.Count(h => h.Done.Contains(day));
+        return new($"{done}/{items.Count}", Ring: done / (double)items.Count, Tip: Tip);
+    }
+
+    public void Set(IEnumerable<Habit> items)
+    {
+        Spec.Text = Habits.Format(items);
+        Save();
+        Tick(DateTime.Now);
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var today = DateOnly.FromDateTime(now);
+        var turned = today != day;
+        day = today;
+        var items = Read(today);
+        var missing = Habits.Missing(items, today).ToList();
+        Tip = items.Count == 0 ? Loc.T("habitsHint")
+            : missing.Count == 0 ? Loc.T("habitsAllDone")
+            : Loc.F("habitsMissing", Hint(missing));
+        RefreshFace();
+        if (turned) Changed?.Invoke();
+    }
+
+    static string Hint(IReadOnlyList<string> missing)
+    {
+        var names = string.Join(", ", missing.Take(3));
+        return missing.Count > 3 ? $"{names} {Loc.F("habitsMore", missing.Count - 3)}" : names;
+    }
+}
+
+public sealed partial class DrawWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string DrawGlyph = "\uE8B1";
+    const int Keep = 5;
+
+    readonly List<string> recent = [];
+    readonly HashSet<string> drawn = [];
+
+    [ObservableProperty] string tip = "";
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => DateTime.MaxValue;
+
+    public string Mode => Draws.Mode(Spec.Mode);
+    public int Sides => Draws.Sides(Spec.Get("sides", Draws.DefaultSides));
+    public string Entries => Spec.Text ?? "";
+    public IReadOnlyList<string> Options => Draws.Options(Spec.Text);
+    public IReadOnlyList<string> Recent => recent;
+    public bool Unique { get; set; }
+    public bool AllDrawn => Mode == Draws.List && Unique && Options.Count >= Draws.MinOptions && Options.All(drawn.Contains);
+
+    protected override CompactFace Compact() => new(recent.FirstOrDefault() ?? "", Glyph: DrawGlyph, Tip: Tip);
+
+    public void SetMode(string mode)
+    {
+        Spec.Mode = mode;
+        Save();
+    }
+
+    public void SetSides(int sides)
+    {
+        Spec.Set("sides", sides);
+        Save();
+    }
+
+    public void SetOptions(string text)
+    {
+        Spec.Text = text.Length == 0 ? null : text;
+        Save();
+    }
+
+    public void Restart() => drawn.Clear();
+
+    public string? Roll()
+    {
+        var result = Mode switch
+        {
+            Draws.Coin => Draws.Heads(RandomNumberGenerator.GetInt32) ? Loc.T("drawHeads") : Loc.T("drawTails"),
+            Draws.Die => Draws.Roll(Sides, RandomNumberGenerator.GetInt32).ToString(CultureInfo.InvariantCulture),
+            _ => Draws.Pick(Options, drawn, Unique, RandomNumberGenerator.GetInt32)
+        };
+        if (result is null) return null;
+        recent.Insert(0, result);
+        if (recent.Count > Keep) recent.RemoveAt(Keep);
+        Show();
+        return result;
+    }
+
+    public override void Tick(DateTime now) => Show();
+
+    void Show()
+    {
+        Tip = recent.Count == 0 ? Loc.T("drawHint") : Loc.F("drawLast", recent[0]);
+        RefreshFace();
+    }
+}
+
+public sealed partial class CounterWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string CounterGlyph = "\uE710";
+
+    [ObservableProperty] string tip = "";
+
+    public event Action? Changed;
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => now.Date.AddDays(1);
+
+    static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+
+    public IReadOnlyList<CounterItem> Items => Counters.Parse(Spec.Text);
+
+    protected override CompactFace Compact()
+    {
+        var items = Items;
+        return items.Count == 0
+            ? new("", Glyph: CounterGlyph, Tip: Tip)
+            : new(Counters.Shown(items[0].Value), Counters.Short(items[0].Name), Tip: Tip);
+    }
+
+    public void Add() => Edit(items =>
+    {
+        if (items.Count < Counters.MaxCounters) items.Add(Counters.Create(Loc.F("counterName", items.Count + 1), Today));
+    });
+
+    public void Remove(int index) => Edit(items =>
+    {
+        if (index < items.Count) items.RemoveAt(index);
+    });
+
+    public void MoveUp(int index) => Edit(items =>
+    {
+        if (index > 0 && index < items.Count) (items[index - 1], items[index]) = (items[index], items[index - 1]);
+    });
+
+    public void Rename(int index, string name) => Change(index, item => item with { Name = Counters.Clean(name) });
+
+    public void SetStep(int index, int step) => Change(index, item => item with { Step = Counters.ClampStep(step) });
+
+    public void Nudge(int index, int direction) => Change(index, item => Counters.Shift(item, direction * item.Step));
+
+    public void Zero(int index) => Change(index, item => item with { Value = 0 });
+
+    public void SetDaily(int index, bool on) => Change(index, item => Counters.SetDaily(item, on, Today));
+
+    public void Restore(IReadOnlyList<CounterItem> items) => Store(items);
+
+    void Change(int index, Func<CounterItem, CounterItem> change) => Edit(items =>
+    {
+        if (index < items.Count) items[index] = change(items[index]);
+    });
+
+    void Edit(Action<List<CounterItem>> edit)
+    {
+        var items = Items.ToList();
+        edit(items);
+        Store(items);
+    }
+
+    void Store(IEnumerable<CounterItem> items)
+    {
+        Spec.Text = Counters.Format(items);
+        Save();
+        Show();
+    }
+
+    public override void Tick(DateTime now)
+    {
+        var today = DateOnly.FromDateTime(now);
+        var items = Items;
+        var turned = items.Select(item => Counters.Turn(item, today)).ToList();
+        var changed = !turned.SequenceEqual(items);
+        if (changed)
+        {
+            Spec.Text = Counters.Format(turned);
+            Save();
+        }
+        Show();
+        if (changed) Changed?.Invoke();
+    }
+
+    void Show()
+    {
+        var items = Items;
+        Tip = items.Count == 0
+            ? Loc.T("counterHint")
+            : string.Join(", ", items.Select(item => $"{item.Name}: {Counters.Shown(item.Value)}"));
+        RefreshFace();
+    }
+}
+
+public sealed partial class ScoreWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    public const string ScoreGlyph = "\uE734";
+
+    [ObservableProperty] string tip = "";
+
+    IReadOnlyList<ScoreItem>? before, after;
+
+    public override bool HasPanel => true;
+
+    static string Label(int number) => Loc.F("scoreName", number);
+
+    public IReadOnlyList<ScoreItem> Items => Scores.Parse(Spec.Text, Label);
+    public int Step => Scores.Stepped((int)Spec.Get("step", Scores.Steps[0]));
+    public bool CanUndo => before is not null;
+
+    protected override CompactFace Compact()
+    {
+        var (first, second) = Scores.Best(Items);
+        return new(Scores.Shown(first), Scores.Shown(second), Tip: Tip);
+    }
+
+    public void Add() => Change(items => Scores.Add(items, Label));
+
+    public void Remove(int index) => Change(items => Scores.Remove(items, index));
+
+    public void Rename(int index, string name)
+    {
+        var current = Items;
+        var next = Scores.Rename(current, index, name, Label);
+        if (next.SequenceEqual(current)) return;
+        before = before?.Count == next.Count ? before.Select((p, i) => p with { Name = next[i].Name }).ToList() : null;
+        after = after?.Count == next.Count ? after.Select((p, i) => p with { Name = next[i].Name }).ToList() : null;
+        Store(next);
+    }
+
+    public void Nudge(int index, int direction) => Change(items => Scores.Shift(items, index, direction * Step));
+
+    public void Zero() => Change(Scores.Zero);
+
+    public void SetStep(int step)
+    {
+        Spec.Set("step", Scores.Stepped(step));
+        Save();
+    }
+
+    public void Undo()
+    {
+        if (before is not { } previous || after is not { } applied) return;
+        var current = Items;
+        before = after = null;
+        if (current.SequenceEqual(applied)) Store(previous);
+        else if (current.Count == applied.Count && previous.Count == applied.Count)
+            Store(current.Select((p, i) => p.Points == applied[i].Points ? p with { Points = previous[i].Points } : p).ToList());
+    }
+
+    void Change(Func<IReadOnlyList<ScoreItem>, List<ScoreItem>> edit)
+    {
+        var current = Items;
+        var next = edit(current);
+        if (next.SequenceEqual(current)) return;
+        before = current;
+        after = next;
+        Store(next);
+    }
+
+    void Store(IEnumerable<ScoreItem> items)
+    {
+        Spec.Text = Scores.Format(items);
+        Save();
+        Show();
+    }
+
+    public override void Tick(DateTime now) => Show();
+
+    void Show()
+    {
+        Tip = string.Join(", ", Items.Select(item => $"{item.Name}: {Scores.Shown(item.Points)}"));
+        RefreshFace();
+    }
+}
+
+public sealed partial class ServersWidget : WidgetTile
+{
+    public const string ServersGlyph = "\uE774";
+    static readonly TimeSpan Watched = TimeSpan.FromSeconds(5), Idle = TimeSpan.FromSeconds(30), Remember = TimeSpan.FromMinutes(5);
+
+    readonly ServerActions actions;
+    readonly ServerScan scan;
+    bool showAll;
+    (Server Server, DateTime At)? stopped;
+
+    public event Action? Changed;
+
+    [ObservableProperty] string tip = "";
+
+    public ServersWidget(string key, WidgetSpec spec, ServerActions actions, ServerScan scan) : base(key, spec)
+    {
+        this.actions = actions;
+        this.scan = scan;
+        Tip = Describe();
+        scan.Updated += Refresh;
+    }
+
+    public override void Dispose() => scan.Updated -= Refresh;
+
+    public bool Watching { get; set; }
+
+    public bool ShowAll
+    {
+        get => showAll;
+        set
+        {
+            showAll = value;
+            Show();
+        }
+    }
+
+    public IReadOnlyList<Server> Shown => LocalServers.Shown(scan.Found, showAll);
+
+    TimeSpan Every => Watching ? Watched : Idle;
+
+    public override bool HasPanel => true;
+
+    protected override CompactFace Compact() => new(Shown.Count.ToString(CultureInfo.InvariantCulture), Glyph: ServersGlyph, Tip: Tip);
+
+    public override DateTime Due(DateTime now) => scan.Busy ? now.AddSeconds(1) : scan.At + Every;
+
+    public override void Tick(DateTime now)
+    {
+        if (!scan.Busy && now - scan.At >= Every) _ = scan.Run(now);
+    }
+
+    public void Reread() => _ = scan.Run(DateTime.Now);
+
+    public bool CanStop(Server server) => LocalServers.CanStop(server, Environment.ProcessId);
+
+    public void Open(Server server)
+    {
+        try { actions.Open(LocalServers.Address(server.Port)); }
+        catch (System.ComponentModel.Win32Exception) { Raise(Loc.T("serversOpenFailed")); }
+    }
+
+    public void Copy(Server server)
+    {
+        Confirm(Loc.T(actions.Copy(LocalServers.Address(server.Port)) ? "serversCopied" : "colorCopyBusy"));
+    }
+
+    public async Task Stop(Server target)
+    {
+        var found = await actions.Read();
+        var now = DateTime.Now;
+        switch (LocalServers.Stop(target, found, actions.Kill, Environment.ProcessId))
+        {
+            case StopResult.Stopped:
+                stopped = (target, now);
+                Raise(Loc.F("serversStopped", target.Name));
+                Reread();
+                return;
+            case StopResult.Changed:
+                Raise(Loc.T("serversChanged"));
+                break;
+            case StopResult.Refused:
+                Raise(Loc.T("serversRefused"));
+                break;
+            default:
+                Raise(Loc.F("serversFailed", target.Name));
+                break;
+        }
+        scan.Store(found, now);
+    }
+
+    void Refresh()
+    {
+        Show();
+        Poke();
+    }
+
+    string Describe() => Shown is { Count: > 0 } shown ? string.Join("\n", shown.Select(s => $"{s.Port} · {s.Name}")) : Loc.T("serversNone");
+
+    void Show()
+    {
+        Tip = Describe();
+        if (stopped is { } gone)
+        {
+            if (scan.At - gone.At > Remember) stopped = null;
+            else if (scan.Found.Any(s => s.Port == gone.Server.Port && s.Name == gone.Server.Name
+                && (s.Pid != gone.Server.Pid || s.Started != gone.Server.Started)))
+            {
+                stopped = null;
+                Raise(Loc.F("serversRestarted", gone.Server.Name));
+            }
+        }
+        RefreshFace();
+        Changed?.Invoke();
+    }
+}
+
+public sealed partial class UptimeWidget(string key, WidgetSpec spec, Func<string, UptimeMonitor> monitors) : WidgetTile(key, spec)
+{
+    UptimeMonitor? watched;
+
+    [ObservableProperty] string pair = "";
+    [ObservableProperty] string value = "—";
+    [ObservableProperty] string change = "";
+    [ObservableProperty] string tip = "";
+    [ObservableProperty] bool stale = true;
+
+    public event Action? Changed;
+
+    public override bool HasPanel => true;
+    public UptimeMonitor? Monitor => Uptime.Address(Spec.Text) is { } address ? monitors(address) : null;
+    public string Detail { get; private set; } = "";
+
+    public override DateTime Due(DateTime now) => Monitor?.Due ?? DateTime.MaxValue;
+
+    protected override CompactFace Compact() => new(Value, Pair, Tip: Tip, Dim: Stale);
+
+    public override void Tick(DateTime now)
+    {
+        var monitor = Watch();
+        monitor?.Tick(now);
+        if (monitor?.Latest is { } latest && Option("alert") > 0 && monitor.Claim(latest))
+            Raise(Loc.F(latest.Fell ? "uptimeFell" : "uptimeBack", Uptime.Name(Spec.Label, monitor.Address)));
+        Show();
+    }
+
+    public void SetAddress(string address, string? label)
+    {
+        Spec.Text = address;
+        Spec.Label = Counters.Clean(label) is { Length: > 0 } name ? name : null;
+        Save();
+        Watch();
+        Poke();
+    }
+
+    protected override void OnApply() => Watch();
+
+    public override void Dispose()
+    {
+        if (watched is not null) watched.Updated -= Poke;
+        watched = null;
+    }
+
+    UptimeMonitor? Watch()
+    {
+        var monitor = Monitor;
+        if (monitor == watched) return monitor;
+        if (watched is not null) watched.Updated -= Poke;
+        if (monitor is not null) monitor.Updated += Poke;
+        return watched = monitor;
+    }
+
+    public void CheckNow()
+    {
+        if (Monitor is { } monitor && monitor.Refresh(DateTime.Now)) Poke();
+    }
+
+    public static string Reason(UptimeFailure failure) => Loc.T(failure switch
+    {
+        UptimeFailure.Timeout => "uptimeTimeout",
+        UptimeFailure.NoName => "uptimeNoName",
+        UptimeFailure.Certificate => "uptimeCertificate",
+        _ => "uptimeNoReply"
+    });
+
+    static string StateLabel(UptimeState state) => state switch
+    {
+        UptimeState.Up => "● " + Loc.T("uptimeUp"),
+        UptimeState.Error => "▲ " + Loc.T("uptimeError"),
+        UptimeState.Down => "✕ " + Loc.T("uptimeDown"),
+        _ => "○ " + Loc.T("uptimeOffline")
+    };
+
+    void Show()
+    {
+        var monitor = Monitor;
+        if (monitor is null)
+        {
+            Pair = Loc.T("widget_uptime");
+            Value = "—";
+            Change = "";
+            Detail = "";
+            Tip = Loc.T("uptimeNoAddress");
+        }
+        else
+        {
+            var last = monitor.Last;
+            Pair = Uptime.Name(Spec.Label, monitor.Address);
+            Value = monitor.State switch
+            {
+                UptimeState.Up when last is not null => $"{last.Ms} ms",
+                UptimeState.Error when last?.Status is { } code => code.ToString(CultureInfo.InvariantCulture),
+                _ => "—"
+            };
+            Change = monitor.State is { } state ? StateLabel(state) : Loc.T("uptimeWaiting");
+            var reason = monitor.State is UptimeState.Down && last is not null ? Reason(last.Failure) : null;
+            var since = monitor.State is not null ? Loc.F("uptimeSince", AppUsage.Long((DateTime.Now - monitor.Since).TotalSeconds)) : null;
+            Detail = string.Join(" · ", new[] { reason, since }.Where(s => !string.IsNullOrEmpty(s)));
+            Tip = string.Join(" · ", new[] { Pair, Change, Detail }.Where(s => s.Length > 0));
+        }
+        Stale = monitor?.State is not (UptimeState.Up or UptimeState.Error);
+        RefreshFace();
+        Changed?.Invoke();
+    }
+}
+
+public sealed partial class FeedWidget(string key, WidgetSpec spec, Func<string, FeedMonitor> monitors) : WidgetTile(key, spec)
+{
+    const string Icon = "\uE774";
+    FeedMonitor? watched;
+
+    [ObservableProperty] string pair = "";
+    [ObservableProperty] string value = "—";
+    [ObservableProperty] string change = "";
+    [ObservableProperty] string tip = "";
+    [ObservableProperty] bool stale = true;
+
+    public event Action? Changed;
+
+    public override bool HasPanel => true;
+    public FeedMonitor? Monitor => Uptime.Address(Spec.Text) is { } address ? monitors(address) : null;
+    public string Status { get; private set; } = "";
+
+    DateTimeOffset? Seen => DateTimeOffset.TryParse(Spec.Date, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var seen) ? seen : null;
+
+    public override DateTime Due(DateTime now) => Monitor?.Due ?? DateTime.MaxValue;
+
+    protected override CompactFace Compact() => new(Value, Pair, Glyph: Icon, Tip: Tip, Dim: Stale);
+
+    public override void Tick(DateTime now)
+    {
+        var monitor = Watch();
+        monitor?.Tick(now);
+        if (Seen is null && monitor?.Loaded == true) Stamp(DateTimeOffset.Now);
+        Show();
+    }
+
+    public void SetAddress(string address, string? label)
+    {
+        Spec.Text = address;
+        Spec.Label = Counters.Clean(label) is { Length: > 0 } name ? name : null;
+        Spec.Date = null;
+        Spec.Read = null;
+        Save();
+        Watch();
+        Poke();
+    }
+
+    public void MarkRead()
+    {
+        Stamp(DateTimeOffset.Now);
+        Show();
+    }
+
+    void Stamp(DateTimeOffset at)
+    {
+        Spec.Date = at.ToString("o", CultureInfo.InvariantCulture);
+        if (Monitor is { Loaded: true } monitor)
+            Spec.Read = monitor.Items.Where(item => item.Published > at).Select(Feeds.Key).ToList() is { Count: > 0 } ahead ? ahead : null;
+        Save();
+    }
+
+    protected override void OnApply() => Watch();
+
+    public override void Dispose()
+    {
+        if (watched is not null) watched.Updated -= Poke;
+        watched = null;
+    }
+
+    FeedMonitor? Watch()
+    {
+        var monitor = Monitor;
+        if (monitor == watched) return monitor;
+        if (watched is not null) watched.Updated -= Poke;
+        if (monitor is not null) monitor.Updated += Poke;
+        return watched = monitor;
+    }
+
+    public void CheckNow()
+    {
+        if (Monitor is { } monitor && monitor.Refresh(DateTime.Now)) Poke();
+    }
+
+    public static string Reason(FeedFailure failure) => Loc.T(failure switch
+    {
+        FeedFailure.Timeout => "feedTimeout",
+        FeedFailure.Status => "feedStatus",
+        FeedFailure.TooLarge => "feedTooLarge",
+        FeedFailure.Broken => "feedBroken",
+        _ => "feedNoReply"
+    });
+
+    void Show()
+    {
+        var monitor = Monitor;
+        var items = monitor?.Items ?? [];
+        var fresh = Seen is { } seen ? Feeds.Fresh(items, seen, DateTimeOffset.Now, Spec.Read) : 0;
+        Pair = monitor is null ? Loc.T("widget_feed") : Uptime.Name(Spec.Label, monitor.Address);
+        Value = monitor is null ? "—" : fresh.ToString(CultureInfo.InvariantCulture);
+        Change = monitor is null ? "" : Loc.T(fresh switch { 0 => "feedNoNew", 1 => "feedNewOne", _ => "feedNew" });
+        Status = monitor is null ? Loc.T("feedNoAddress")
+            : monitor.Failure is not FeedFailure.None ? Loc.F("feedFailed", Reason(monitor.Failure))
+            : !monitor.Loaded ? Loc.T("feedWaiting")
+            : items.Count == 0 ? Loc.T("feedNone") : "";
+        Tip = items.Count > 0 ? items[0].Title : Status;
+        Stale = items.Count == 0;
+        RefreshFace();
+        Changed?.Invoke();
+    }
+}
+
+public sealed partial class CalendarWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+{
+    DateOnly day;
+
+    [ObservableProperty] string tip = "";
+
+    public event Action? Changed;
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => now.Date.AddDays(1);
+
+    public bool Holidays => Option("holidays") > 0;
+
+    public IReadOnlyList<(DateOnly Date, string Key)> HolidaysIn(int year) => Holidays ? CalendarMath.Holidays(year) : [];
+
+    public string? HolidayOn(DateOnly date) => HolidaysIn(date.Year).Where(h => h.Date == date).Select(h => h.Key).FirstOrDefault();
+
+    public (DateOnly Date, string Key)? NextHoliday(DateOnly today) =>
+        HolidaysIn(today.Year).Concat(HolidaysIn(today.Year + 1)).Where(h => h.Date >= today).Cast<(DateOnly Date, string Key)?>().FirstOrDefault();
+
+    protected override CompactFace Compact() =>
+        new(day.Day.ToString(CultureInfo.InvariantCulture), day.ToString("MMM", Loc.Instance.Culture).Replace(".", ""), Tip: Tip);
+
+    public override void Tick(DateTime now)
+    {
+        var today = DateOnly.FromDateTime(now);
+        var turned = today != day;
+        day = today;
+        var date = day.ToString("D", Loc.Instance.Culture);
+        Tip = HolidayOn(day) is { } key ? $"{date} · {Loc.T(key)}" : date;
+        RefreshFace();
+        if (turned) Changed?.Invoke();
+    }
+}
+
+public sealed partial class CurrencyWidget : WidgetTile
+{
+    public CurrencyWidget(string key, WidgetSpec spec) : base(key, spec) => Service.Updated += Poke;
+
+    protected override CompactFace Compact() => new(Value, Pair, Tip: Tip, Dim: Stale);
+
+    public Currency Service { get; } = new();
+
+    [ObservableProperty] string value = "...";
+    [ObservableProperty] string pair = "";
+    [ObservableProperty] string change = "";
+    [ObservableProperty] string tip = "";
+    [ObservableProperty] bool stale = true;
+
+    public string From => Currency.Codes[(int)Option("from")];
+
+    public string To => Option("to") == 0
+        ? Currency.AutoTarget(RegionInfo.CurrentRegion.ISOCurrencySymbol)
+        : Currency.Codes[(int)Option("to") - 1];
+
+    public override DateTime Due(DateTime now) => Service.Due;
+
+    public override void Tick(DateTime now)
+    {
+        var (from, to) = (From, To);
+        Service.Tick(now, from, to);
+        Show(from, to);
+    }
+
+    public override void Click(DateTime now)
+    {
+        var (from, to) = (To, From);
+        Spec.Set("from", Array.IndexOf(Currency.Codes, from));
+        Spec.Set("to", Array.IndexOf(Currency.Codes, to) + 1);
+        Save();
+        Poke();
+    }
+
+    void Show(string from, string to)
+    {
+        Pair = $"{from}/{to}";
+        Stale = Service.Last is null || Service.Failed;
+        var culture = Loc.Instance.Culture;
+        if (Service.Last is not { } quote)
+        {
+            Value = "...";
+            Change = "";
+            Tip = Loc.T(Service.Failed ? "currencyOffline" : "currencyWaiting");
+            return;
+        }
+        Value = Amount(quote.Rate, culture);
+        Change = quote.Previous is { } previous ? Variation(quote.Rate, previous, culture) : "";
+        var date = quote.Date.ToString(Loc.Instance.Language == Loc.Portuguese ? "dd/MM" : "MM/dd", culture);
+        Tip = Loc.F("currencyTip", from, Value, to, date);
+    }
+
+    public static string Amount(double rate, CultureInfo culture) => rate.ToString(rate >= 1 ? "N2" : "N4", culture);
+
+    public static string Variation(double rate, double previous, CultureInfo culture)
+    {
+        var percent = Math.Round((rate / previous - 1) * 100, 2);
+        var arrow = percent > 0 ? "▲" : percent < 0 ? "▼" : "•";
+        var text = percent.ToString("+0.00;-0.00;0.00", culture);
+        return $"{arrow} {text}%";
     }
 }
 
@@ -1180,7 +3126,7 @@ public sealed partial class UninstallWidget(string key, WidgetSpec spec) : Widge
             searching--;
             Refresh();
         }
-        if (missing.Count > 0) Raise(Loc.F("uninstallNotFound", string.Join(", ", missing)));
+        if (missing.Count > 0) Confirm(Loc.F("uninstallNotFound", string.Join(", ", missing)));
         found.RemoveAll(j => queue.Any(j.Same));
         if (found.Count == 0 || !confirm(found)) return;
         found.RemoveAll(j => queue.Any(j.Same));
@@ -1493,8 +3439,10 @@ public sealed partial class ShelfWidget(string key, WidgetSpec spec) : WidgetTil
     public void Prune()
     {
         var files = Files;
-        if (files.Any(f => !Exists(f))) Set(files.Where(Exists));
+        if (files.Any(f => !Exists(f) && Mounted(f))) Set(files.Where(f => Exists(f) || !Mounted(f)));
     }
+
+    static bool Mounted(string path) => Directory.Exists(Path.GetPathRoot(path));
 
     void Set(IEnumerable<string> files)
     {
@@ -1686,6 +3634,12 @@ public sealed partial class RigdeckWidget(string key, WidgetSpec spec) : WidgetT
 public sealed partial class Cs2Widget : WidgetTile
 {
     public Cs2Widget(string key, WidgetSpec spec) : base(key, spec) => Cs2Gsi.Shared.Changed += Poke;
+
+    public override void Dispose()
+    {
+        Cs2Gsi.Shared.Changed -= Poke;
+        base.Dispose();
+    }
 
     protected override CompactFace Compact() => new(Seconds, Label, Ring: Progress, Alert: Doomed, Tip: Tip);
 

@@ -57,7 +57,7 @@ public sealed class PreviewWindow : Window
 
     Brush Ink => dark ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromRgb(0x1B, 0x1D, 0x24));
 
-    public void ShowFor(AppTile tile, double centerX, double top, Forms.Screen screen, bool darkTheme)
+    public void ShowFor(AppTile tile, double center, double barEdge, Forms.Screen screen, bool darkTheme, DockEdge edge)
     {
         dark = darkTheme;
         Tile = tile;
@@ -77,8 +77,7 @@ public sealed class PreviewWindow : Window
         var w = (int)Math.Round(ActualWidth * scale);
         var h = (int)Math.Round(ActualHeight * scale);
         var bounds = screen.Bounds;
-        var x =(int)Math.Clamp(centerX - w / 2.0, bounds.Left + 8, Math.Max(bounds.Left + 8, bounds.Right - w - 8));
-        var y = (int)Math.Max(bounds.Top + 8, top - h - 10 * scale);
+        var (x, y) = DockGeometry.Popup(edge, center, barEdge, w, h, 10 * scale, bounds);
         Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         Dispatcher.BeginInvoke(Register, DispatcherPriority.Loaded);
     }

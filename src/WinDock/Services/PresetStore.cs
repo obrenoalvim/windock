@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Windows.Media;
 using WinDock.Models;
 
 namespace WinDock.Services;
@@ -7,6 +8,15 @@ public sealed class PresetStore
 {
     public string Dir { get; } = Path.Combine(Settings.Dir, "presets");
     public bool Seeded { get; private set; }
+    public bool Frozen { get; set; }
+
+    static readonly Preset Fresh = new();
+
+    static bool IsColor(string? text)
+    {
+        try { return text is not null && ColorConverter.ConvertFromString(text) is Color; }
+        catch (Exception e) when (e is FormatException or NotSupportedException) { return false; }
+    }
 
     public List<Preset> Load()
     {
@@ -16,11 +26,27 @@ public sealed class PresetStore
         {
             try
             {
-                var p = JsonSerializer.Deserialize<Preset>(File.ReadAllText(file), Json.Options);
+                var text = File.ReadAllText(file);
+                if (!SafeFile.IsValid(text)) text = SafeFile.Repair(file) ?? text;
+                var p = JsonSerializer.Deserialize<Preset>(text, Json.Options);
                 if (p is null) continue;
                 p.FilePath = file;
-                if (p.Id == "") p.Id = Path.GetFileNameWithoutExtension(file);
-                if (p.Name == "") p.Name = p.Id;
+                p.Items = PinGroups.Clean((p.Items ?? []).OfType<PinItem>());
+                foreach (var item in p.Items.Concat(PinGroups.Flatten(p.Items)))
+                {
+                    item.Name ??= "";
+                    item.Target ??= "";
+                }
+                p.Schedule = (p.Schedule ?? []).OfType<Slot>().ToList();
+                p.Widgets = p.Widgets?.Where(w => w?.Kind is not null).ToList();
+                p.Triggers = p.Triggers?.OfType<string>().ToList();
+                p.Places = WindowPlaces.Clean(p.Places);
+                p.Wallpaper = string.IsNullOrWhiteSpace(p.Wallpaper) ? null : p.Wallpaper;
+                p.Output = p.Output is { Id: { Length: > 0 } } output ? new SoundOutput { Id = output.Id, Name = output.Name } : null;
+                p.Glyph ??= Fresh.Glyph;
+                if (!IsColor(p.Accent)) p.Accent = Fresh.Accent;
+                if (string.IsNullOrEmpty(p.Id)) p.Id = Path.GetFileNameWithoutExtension(file);
+                if (string.IsNullOrEmpty(p.Name)) p.Name = p.Id;
                 list.Add(p);
             }
             catch (Exception e) when (e is JsonException or IOException or FormatException)
@@ -31,10 +57,19 @@ public sealed class PresetStore
         return list;
     }
 
-    public void Save(Preset p) =>
-        File.WriteAllText(p.FilePath, JsonSerializer.Serialize(p, Json.Options));
+    public void Save(Preset p)
+    {
+        if (Frozen) return;
+        SafeFile.Backup(p.FilePath, DateTime.Today);
+        SafeFile.Write(p.FilePath, JsonSerializer.Serialize(p, Json.Options));
+    }
 
-    public void Delete(Preset p) => File.Delete(p.FilePath);
+    public bool Delete(Preset p)
+    {
+        if (Frozen || !SafeFile.Backup(p.FilePath, DateTime.Today)) return false;
+        File.Delete(p.FilePath);
+        return true;
+    }
 
     public string NewPath(string id)
     {

@@ -9,17 +9,28 @@
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
 
     <Window.Resources>
+        <Style x:Key="PinFocus" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Border CornerRadius="15" BorderThickness="2" BorderBrush="{StaticResource Ink}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate x:Key="PinTemplate">
-                                                    <Border Width="52" Height="52" CornerRadius="15" Margin="0,0,8,8" Background="{StaticResource Plate}"
-                                                            BorderBrush="{StaticResource Hairline}" BorderThickness="1" ToolTip="{Binding Tip}"
-                                                            Opacity="{Binding Fade}">
-                                                        <Border.ContextMenu>
-                                                            <ContextMenu>
-                                                                <MenuItem Header="{Binding [moveLeft], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding MoveLeftCommand}"/>
-                                                                <MenuItem Header="{Binding [moveRight], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding MoveRightCommand}"/>
-                                                                <MenuItem Header="{Binding [removeFromPreset], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding RemoveCommand}"/>
-                                                            </ContextMenu>
-                                                        </Border.ContextMenu>
+                                                    <Border x:Name="Card" Width="52" Height="52" CornerRadius="15" Margin="0,0,8,8" Background="{StaticResource Plate}"
+                                                            BorderThickness="1" ToolTip="{Binding Tip}" Opacity="{Binding Fade}">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DropTarget}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{Binding DataContext.Accent, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
                                                         <Grid>
                                                             <Image Source="{Binding Icon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality">
                                                                 <Image.Style>
@@ -32,7 +43,7 @@
                                                                     </Style>
                                                                 </Image.Style>
                                                             </Image>
-                                                            <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource Display}" FontSize="16"
+                                                            <TextBlock x:Name="Initial" Text="{Binding Initial}" FontFamily="{StaticResource Display}" FontSize="16"
                                                                        Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
@@ -45,8 +56,38 @@
                                                                     </Style>
                                                                 </TextBlock.Style>
                                                             </TextBlock>
+                                                            <Popup IsOpen="{Binding Editing}" PlacementTarget="{Binding ElementName=Card}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                                                                <Border CornerRadius="12" Padding="4" Background="{StaticResource ShellBrush}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+                                                                    <TextBox Style="{StaticResource FlatBox}" MaxLength="60" Width="300" AutomationProperties.Name="{Binding Name}"
+                                                                             IsVisibleChanged="OnNameEditVisible" KeyDown="OnNameEditKey" LostFocus="OnNameEditLost"/>
+                                                                </Border>
+                                                            </Popup>
+                                                            <Label x:Name="Pin" AutomationProperties.Name="{Binding AutomationName}" Padding="0" Focusable="True" IsTabStop="True" Background="Transparent"
+                                                                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FocusVisualStyle="{StaticResource PinFocus}">
+                                                                <Label.ContextMenu>
+                                                                    <ContextMenu>
+                                                                        <MenuItem Header="{Binding [renamePin], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Click="OnRenamePin" Visibility="{Binding CanEdit, Converter={StaticResource Show}}"/>
+                                                                        <MenuItem Header="{Binding [changeIcon], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Click="OnChangeIcon" Visibility="{Binding CanChangeIcon, Converter={StaticResource Show}}"/>
+                                                                        <MenuItem Header="{Binding [restoreIcon], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Click="OnRestoreIcon" Visibility="{Binding CanRestoreIcon, Converter={StaticResource Show}}"/>
+                                                                        <MenuItem Header="{Binding [moveLeft], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding MoveLeftCommand}"/>
+                                                                        <MenuItem Header="{Binding [moveRight], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding MoveRightCommand}"/>
+                                                                        <MenuItem Header="{Binding [groupWithNext], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding GroupWithNextCommand}" Visibility="{Binding CanGroupWithNext, Converter={StaticResource Show}}"/>
+                                                                        <MenuItem Header="{Binding [groupUngroup], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding UngroupCommand}" Visibility="{Binding IsGroup, Converter={StaticResource Show}}"/>
+                                                                        <MenuItem Header="{Binding [removeFromPreset], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Command="{Binding RemoveCommand}"/>
+                                                                    </ContextMenu>
+                                                                </Label.ContextMenu>
+                                                                <Rectangle x:Name="Divider" Width="2" Height="34" RadiusX="1" RadiusY="1" Fill="{StaticResource Muted}" Visibility="Collapsed"/>
+                                                            </Label>
                                                         </Grid>
                                                     </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSeparator}" Value="True">
+                                                            <Setter TargetName="Card" Property="Background" Value="Transparent"/>
+                                                            <Setter TargetName="Card" Property="BorderBrush" Value="Transparent"/>
+                                                            <Setter TargetName="Initial" Property="Visibility" Value="Collapsed"/>
+                                                            <Setter TargetName="Divider" Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
                                                 </DataTemplate>
     </Window.Resources>
 
@@ -106,12 +147,21 @@
                                 <TextBlock Text="{Binding [checkUpdatesDesc], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource Note}"/>
                                 <Button Content="{Binding UpdateText}" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="37,4,0,0" Click="OnUpdateClick"
                                         Visibility="{Binding HasUpdate, Converter={StaticResource Show}}"/>
+                                <ToggleButton Content="{Binding [soundNotices], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource SwitchToggle}" IsChecked="{Binding Sound, Mode=TwoWay}" Margin="0,14,0,0"/>
                             </StackPanel>
                         </Border>
 
                         <Border Margin="0,0,0,12" Padding="18,16" CornerRadius="20" Background="{StaticResource Plate}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
                             <StackPanel>
                                 <TextBlock Text="{Binding [appearance], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Display}" FontSize="12.5" Foreground="{StaticResource Ink}" Margin="0,0,0,16"/>
+
+                                <TextBlock Text="{Binding [dockEdge], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
+                                <WrapPanel Margin="0,0,0,14">
+                                    <ToggleButton Content="{Binding [edgeBottom], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ChipToggle}" IsChecked="{Binding EdgeBottom, Mode=TwoWay}"/>
+                                    <ToggleButton Content="{Binding [edgeTop], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ChipToggle}" IsChecked="{Binding EdgeTop, Mode=TwoWay}"/>
+                                    <ToggleButton Content="{Binding [edgeLeft], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ChipToggle}" IsChecked="{Binding EdgeLeft, Mode=TwoWay}"/>
+                                    <ToggleButton Content="{Binding [edgeRight], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ChipToggle}" IsChecked="{Binding EdgeRight, Mode=TwoWay}"/>
+                                </WrapPanel>
 
                                 <TextBlock Text="{Binding [lens], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
@@ -127,7 +177,8 @@
                                         <ColumnDefinition Width="56"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [magnification], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1" Style="{StaticResource FlatSlider}" Minimum="1.1" Maximum="2.4" Value="{Binding Magnification, Mode=TwoWay}"/>
+                                    <Slider Grid.Column="1" Style="{StaticResource FlatSlider}" Minimum="1.1" Maximum="2.4" Value="{Binding Magnification, Mode=TwoWay}"
+                                            AutomationProperties.Name="{Binding [magnification], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                     <TextBlock Grid.Column="2" Text="{Binding Magnification, StringFormat={}{0:0.00}x}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
                                 <Grid Margin="0,0,0,8">
@@ -137,7 +188,8 @@
                                         <ColumnDefinition Width="56"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [lensWidth], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1" Style="{StaticResource FlatSlider}" Minimum="1" Maximum="4.5" Value="{Binding LensWidth, Mode=TwoWay}"/>
+                                    <Slider Grid.Column="1" Style="{StaticResource FlatSlider}" Minimum="1" Maximum="4.5" Value="{Binding LensWidth, Mode=TwoWay}"
+                                            AutomationProperties.Name="{Binding [lensWidth], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                     <TextBlock Grid.Column="2" Text="{Binding LensWidth, StringFormat={}{0:0.0}}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
                                 <Grid Margin="0,0,0,14">
@@ -147,14 +199,16 @@
                                         <ColumnDefinition Width="56"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [iconSize], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1" Style="{StaticResource FlatSlider}" Minimum="32" Maximum="72" Value="{Binding IconSize, Mode=TwoWay}"/>
+                                    <Slider Grid.Column="1" Style="{StaticResource FlatSlider}" Minimum="32" Maximum="72" Value="{Binding IconSize, Mode=TwoWay}"
+                                            AutomationProperties.Name="{Binding [iconSize], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                     <TextBlock Grid.Column="2" Text="{Binding IconSize, StringFormat={}{0:0} px}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
 
                                 <TextBlock Text="{Binding [theme], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
                                 <ToggleButton Content="{Binding [compactWidgets], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource SwitchToggle}" IsChecked="{Binding CompactWidgets, Mode=TwoWay}" Margin="0,0,0,14"/>
                                 <ComboBox x:Name="ThemeBox" Style="{StaticResource FlatCombo}" Width="240" HorizontalAlignment="Left"
-                                          SelectedValuePath="Id" SelectionChanged="OnThemePicked">
+                                          SelectedValuePath="Id" SelectionChanged="OnThemePicked"
+                                          AutomationProperties.Name="{Binding [theme], Source={x:Static svc:Loc.Instance}, Mode=OneWay}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
@@ -166,9 +220,118 @@
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
 
+                                <StackPanel x:Name="CustomPanel" Margin="0,14,0,0" Visibility="Collapsed">
+                                    <StackPanel.Resources>
+                                        <Style x:Key="KeySlider" TargetType="Slider" BasedOn="{StaticResource FlatSlider}">
+                                            <Setter Property="Focusable" Value="True"/>
+                                            <Setter Property="FocusVisualStyle">
+                                                <Setter.Value>
+                                                    <Style>
+                                                        <Setter Property="Control.Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate>
+                                                                    <Rectangle Margin="-3,0" RadiusX="6" RadiusY="6" Stroke="#FFB547" StrokeThickness="1.5"/>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </StackPanel.Resources>
+                                    <TextBlock Text="{Binding [customHint], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource Note}" Margin="0,0,0,10"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customTop], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Border Width="26" Height="18" CornerRadius="5" Margin="0,0,10,0" Background="{Binding CustomTopBrush}" BorderBrush="{StaticResource Hairline}" BorderThickness="1"/>
+                                            <TextBox Style="{StaticResource FlatBox}" Width="110" MaxLength="7" Text="{Binding CustomTop, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{Binding [customTop], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customBottom], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Border Width="26" Height="18" CornerRadius="5" Margin="0,0,10,0" Background="{Binding CustomBottomBrush}" BorderBrush="{StaticResource Hairline}" BorderThickness="1"/>
+                                            <TextBox Style="{StaticResource FlatBox}" Width="110" MaxLength="7" Text="{Binding CustomBottom, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{Binding [customBottom], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="56"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customTransparency], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource KeySlider}" Minimum="0" Maximum="70" SmallChange="1" LargeChange="10" Value="{Binding CustomTransparency, Mode=TwoWay}"
+                                                AutomationProperties.Name="{Binding [customTransparency], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding CustomTransparency, StringFormat={}{0} %}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customStroke], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Border Width="26" Height="18" CornerRadius="5" Margin="0,0,10,0" Background="{Binding CustomStrokeBrush}" BorderBrush="{StaticResource Hairline}" BorderThickness="1"/>
+                                            <TextBox Style="{StaticResource FlatBox}" Width="110" MaxLength="7" Text="{Binding CustomStroke, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{Binding [customStroke], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="56"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customStrokeWidth], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource KeySlider}" Minimum="0" Maximum="3" SmallChange="0.1" LargeChange="0.5" Value="{Binding CustomStrokeWidth, Mode=TwoWay}"
+                                                AutomationProperties.Name="{Binding [customStrokeWidth], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding CustomStrokeWidth, StringFormat={}{0:0.0}}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="56"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customCorner], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <Slider Grid.Column="1" Style="{StaticResource KeySlider}" Minimum="0" Maximum="0.5" SmallChange="0.01" LargeChange="0.05" Value="{Binding CustomCorner, Mode=TwoWay}"
+                                                AutomationProperties.Name="{Binding [customCorner], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding CustomCorner, StringFormat={}{0:0.00}}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="190"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding [customIndicator], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Border Width="26" Height="18" CornerRadius="5" Margin="0,0,10,0" Background="{Binding CustomIndicatorBrush}" BorderBrush="{StaticResource Hairline}" BorderThickness="1"/>
+                                            <TextBox Style="{StaticResource FlatBox}" Width="110" MaxLength="7" Text="{Binding CustomIndicator, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="{Binding [customIndicator], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <WrapPanel Margin="0,4,0,0">
+                                        <Button Content="{Binding [customCopy], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OnCopyTheme"/>
+                                        <Button Content="{Binding [customPaste], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OnPasteTheme"/>
+                                        <Button Content="{Binding [customReset], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OnResetTheme"/>
+                                    </WrapPanel>
+                                </StackPanel>
+
                                 <TextBlock Text="{Binding [iconStyle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,14,0,8"/>
                                 <ComboBox x:Name="IconStyleBox" Style="{StaticResource FlatCombo}" Width="320" HorizontalAlignment="Left"
-                                          SelectedValuePath="Id" SelectionChanged="OnIconStylePicked">
+                                          SelectedValuePath="Id" SelectionChanged="OnIconStylePicked"
+                                          AutomationProperties.Name="{Binding [iconStyle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
@@ -192,7 +355,8 @@
 
                                 <TextBlock Text="{Binding [widgetLook], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,14,0,8"/>
                                 <ComboBox x:Name="WidgetLookBox" Style="{StaticResource FlatCombo}" Width="320" HorizontalAlignment="Left"
-                                          SelectedValuePath="Id" SelectionChanged="OnWidgetLookPicked">
+                                          SelectedValuePath="Id" SelectionChanged="OnWidgetLookPicked"
+                                          AutomationProperties.Name="{Binding [widgetLook], Source={x:Static svc:Loc.Instance}, Mode=OneWay}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
@@ -224,6 +388,41 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+
+                        <Border Margin="0,0,0,12" Padding="18,16" CornerRadius="20" Background="{StaticResource Plate}" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="{Binding [restoreTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Display}" FontSize="12.5" Foreground="{StaticResource Ink}" Margin="0,0,0,12"/>
+                                <TextBlock Text="{Binding [restoreEmpty], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Margin="0,0,0,8">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DataContext.HasCopies, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding DataContext.Copies, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,0,8">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Button Content="{Binding ButtonText}" Style="{StaticResource GhostButton}" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                                        AutomationProperties.Name="{Binding Hint}"
+                                                        Command="{Binding DataContext.RestoreCopyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding Text}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="{Binding [restoreUndo], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                        Visibility="{Binding DataContext.CanUndo, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}"
+                                        Command="{Binding DataContext.UndoRestoreCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -235,13 +434,15 @@
                             <TextBlock Text="{Binding [alwaysTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Display}" FontSize="12.5" Foreground="{StaticResource Ink}"/>
                             <TextBlock Text="{Binding [alwaysDesc], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11"
                                        Foreground="{StaticResource Muted}" Margin="0,8,0,14"/>
-                            <ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PinTemplate}">
+                            <ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PinTemplate}" AllowDrop="True" Background="Transparent"
+                                          PreviewMouseLeftButtonDown="OnPinPress" MouseMove="OnPinMove" DragOver="OnPinDragOver"
+                                          DragLeave="OnPinDragLeave" Drop="OnPinDrop" PreviewKeyDown="OnPinKey" KeyboardNavigation.TabNavigation="Once">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
                             <Button Content="{Binding [addProgram], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"
-                                    Margin="0,2,0,0" Click="OnAddProgram"/>
+                                    Margin="0,2,0,0" Click="OnAddProgram" Tag="pinAdd" Focusable="True"/>
                         </StackPanel>
                     </Border>
                     <ItemsControl ItemsSource="{Binding Presets}">
@@ -269,11 +470,12 @@
                                                 <Button Content="{Binding [useCurrent], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Margin="0,0,8,0"
                                                         Command="{Binding DataContext.UseCurrentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"/>
-                                                <Button Content="{Binding [delete], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Click="OnDelete"/>
+                                                <Button Content="{Binding [more], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Click="OnMore"/>
                                             </StackPanel>
                                             <TextBlock Text="{Binding Glyph}" FontSize="22" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                             <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}"
-                                                     FontFamily="{StaticResource Display}" FontSize="12.5" Width="200" HorizontalAlignment="Left"/>
+                                                     FontFamily="{StaticResource Display}" FontSize="12.5" Width="200" HorizontalAlignment="Left"
+                                                     AutomationProperties.Name="{Binding [environmentName], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                             <Border CornerRadius="9" Padding="9,4" Margin="12,0,0,0" Background="{Binding Accent}" VerticalAlignment="Center"
                                                     HorizontalAlignment="Left" Visibility="{Binding IsActive, Converter={StaticResource Show}}">
                                                 <TextBlock Text="{Binding [onTaskbar], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontWeight="Bold" FontSize="9" Foreground="#101114"/>
@@ -283,7 +485,9 @@
                                         <TextBlock Text="{Binding Count}" FontFamily="{StaticResource Mono}" FontSize="10" Foreground="{StaticResource Muted}"
                                                    Margin="2,16,0,10"/>
 
-                                        <ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PinTemplate}">
+                                        <ItemsControl ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource PinTemplate}" AllowDrop="True" Background="Transparent"
+                                                      PreviewMouseLeftButtonDown="OnPinPress" MouseMove="OnPinMove" DragOver="OnPinDragOver"
+                                                      DragLeave="OnPinDragLeave" Drop="OnPinDrop" PreviewKeyDown="OnPinKey" KeyboardNavigation.TabNavigation="Once">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
@@ -305,8 +509,10 @@
                                             </TextBlock.Style>
                                         </TextBlock>
 
-                                        <Button Content="{Binding [addProgram], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"
-                                                Margin="0,2,0,0" Click="OnAddProgram"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <Button Content="{Binding [addProgram], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Margin="0,0,8,0" Click="OnAddProgram" Tag="pinAdd" Focusable="True"/>
+                                            <Button Content="{Binding [addSeparator], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Command="{Binding AddSeparatorCommand}"/>
+                                        </StackPanel>
 
                                         <TextBlock Text="{Binding [schedule], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
                                                    Margin="2,16,0,8"/>
@@ -329,10 +535,12 @@
                                                         </ItemsControl>
                                                         <TextBlock Text="{Binding [from], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
                                                                    VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                                        <TextBox Text="{Binding Start, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="62"/>
+                                                        <TextBox Text="{Binding Start, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="62"
+                                                                 AutomationProperties.Name="{Binding [from], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                                         <TextBlock Text="{Binding [to], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
                                                                    VerticalAlignment="Center" Margin="8,0,8,0"/>
-                                                        <TextBox Text="{Binding End, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="62"/>
+                                                        <TextBox Text="{Binding End, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="62"
+                                                                 AutomationProperties.Name="{Binding [to], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                                         <Button Content="{Binding [remove], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Command="{Binding RemoveCommand}" Margin="8,0,0,0"/>
                                                     </StackPanel>
                                                 </DataTemplate>
@@ -342,27 +550,94 @@
                                         <Button Content="{Binding [addSlot], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
                                                 Command="{Binding AddSlotCommand}" Margin="-6,2,0,0"/>
 
-                                        <TextBlock Text="{Binding [widgets], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
+                                        <TextBlock Text="{Binding [placeTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
                                                    Margin="2,16,0,8"/>
-                                        <ItemsControl ItemsSource="{Binding WidgetGroups}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <Button Content="{Binding [placeSave], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Margin="0,0,8,0" Click="OnSavePlaces"/>
+                                            <Button Content="{Binding [placeForget], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnForgetPlaces"
+                                                    Visibility="{Binding HasPlaces, Converter={StaticResource Show}}"/>
+                                            <TextBlock Text="{Binding PlacesText}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasPlaces, Converter={StaticResource Show}}"/>
+                                        </StackPanel>
+                                        <ToggleButton Content="{Binding [placeOnEnter], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource SwitchToggle}" IsChecked="{Binding PlaceOnEnter, Mode=TwoWay}"
+                                                      Visibility="{Binding HasPlaces, Converter={StaticResource Show}}"/>
+
+                                        <TextBlock Text="{Binding [lookTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
+                                                   Margin="2,16,0,8"/>
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding [lookWallpaper], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
+                                                       VerticalAlignment="Center" Width="120"/>
+                                            <Image Source="{Binding WallpaperThumb}" Width="64" Height="36" Stretch="UniformToFill" Margin="0,0,8,0"
+                                                   Visibility="{Binding HasWallpaper, Converter={StaticResource Show}}"/>
+                                            <Button Content="{Binding [lookChoose], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnChooseWallpaper"/>
+                                            <Button Content="{Binding [lookUseCurrent], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnUseCurrentWallpaper"/>
+                                            <Button Content="{Binding [lookClear], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnClearWallpaper"
+                                                    Visibility="{Binding HasWallpaper, Converter={StaticResource Show}}"/>
+                                            <Button Content="{Binding [lookRestore], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Click="OnRestoreWallpaper"
+                                                    Visibility="{Binding DataContext.CanRestoreWallpaper, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}"/>
+                                        </WrapPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding [lookOutput], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
+                                                       VerticalAlignment="Center" Width="120"/>
+                                            <ComboBox Style="{StaticResource FlatCombo}" Width="260" ItemsSource="{Binding OutputOptions}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding OutputId}"
+                                                    AutomationProperties.Name="{Binding [lookOutput], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding [lookHint], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
+                                                   TextWrapping="Wrap" Margin="2,0,0,8"/>
+
+                                        <TextBlock Text="{Binding [triggerTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
+                                                   Margin="2,16,0,8"/>
+
+                                        <ItemsControl ItemsSource="{Binding Triggers}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel Margin="0,0,0,8">
-                                                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}" Margin="2,0,0,6"/>
-                                                        <ItemsControl ItemsSource="{Binding Items}">
-                                                            <ItemsControl.ItemsPanel>
-                                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                                            </ItemsControl.ItemsPanel>
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <ToggleButton Content="{Binding Label}" Style="{StaticResource ChipToggle}" IsChecked="{Binding IsOn, Mode=TwoWay}" Margin="0,0,0,6"/>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Ink}"
+                                                                   MaxWidth="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <Button Content="{Binding [remove], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Command="{Binding RemoveCommand}" AutomationProperties.HelpText="{Binding Name}" Margin="8,0,0,0"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+
+                                        <Button Content="{Binding [addProgram], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" HorizontalAlignment="Left" Click="OnAddTrigger"/>
+
+                                        <TextBlock Text="{Binding [widgets], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
+                                                   Margin="2,16,0,8"/>
+                                        <Grid Width="260" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                            <TextBox Text="{Binding WidgetQuery, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FlatBox}"
+                                                     AutomationProperties.Name="{Binding [widgetSearch], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"
+                                                     Tag="{Binding ElementName=WidgetArea}" TextChanged="OnWidgetSearchChanged"
+                                                     KeyDown="OnWidgetSearchKeyDown"/>
+                                            <TextBlock Text="{Binding [widgetSearch], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Visibility="{Binding NoWidgetQuery, Converter={StaticResource Show}}"
+                                                       FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Muted}" Margin="10,0,0,0"
+                                                       VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                        </Grid>
+                                        <StackPanel x:Name="WidgetArea">
+                                            <TextBlock Text="{Binding [widgetNone], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Visibility="{Binding NoWidgetFound, Converter={StaticResource Show}}"
+                                                       FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}" Margin="2,0,0,8"/>
+                                            <ItemsControl ItemsSource="{Binding WidgetGroups}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,8" Visibility="{Binding Visible, Converter={StaticResource Show}}">
+                                                            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}" Margin="2,0,0,6"/>
+                                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <ToggleButton Content="{Binding Label}" Style="{StaticResource ChipToggle}" IsChecked="{Binding IsOn, Mode=TwoWay}" Margin="0,0,0,6"
+                                                                                ToolTip="{Binding Description}" AutomationProperties.HelpText="{Binding Description}"
+                                                                                Visibility="{Binding Visible, Converter={StaticResource Show}}"/>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                         <TextBlock Text="{Binding [widgetSize], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="9" Foreground="{StaticResource Muted}"
                                                    Margin="2,12,0,8"/>
                                         <ItemsControl ItemsSource="{Binding Widgets}">
@@ -372,7 +647,8 @@
                                                         <TextBlock Text="{Binding Label}" Width="160" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Ink}"
                                                                    VerticalAlignment="Center" Margin="2,0,8,0" TextTrimming="CharacterEllipsis"/>
                                                         <ComboBox Style="{StaticResource FlatCombo}" Width="220" ItemsSource="{Binding Sizes}" DisplayMemberPath="Label"
-                                                                  SelectedValuePath="Value" SelectedValue="{Binding Size, Mode=TwoWay}"/>
+                                                                  SelectedValuePath="Value" SelectedValue="{Binding Size, Mode=TwoWay}"
+                                                                  AutomationProperties.Name="{Binding Label}"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -382,17 +658,20 @@
                                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding HasCountdown, Converter={StaticResource Show}}">
                                             <TextBlock Text="{Binding [countdownDate], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
                                                        VerticalAlignment="Center" Margin="2,0,8,0"/>
-                                            <TextBox Text="{Binding CountdownDate, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="110"/>
+                                            <TextBox Text="{Binding CountdownDate, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="110"
+                                                       AutomationProperties.Name="{Binding [countdownDate], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                             <TextBlock Text="{Binding [countdownLabel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
                                                        VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                            <TextBox Text="{Binding CountdownLabel, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="170"/>
+                                            <TextBox Text="{Binding CountdownLabel, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="170"
+                                                       AutomationProperties.Name="{Binding [countdownLabel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                         </StackPanel>
                                         <TextBlock Text="{Binding [countdownHint], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="10" Foreground="{StaticResource Muted}"
                                                    Margin="2,6,0,0" Visibility="{Binding HasCountdown, Converter={StaticResource Show}}"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HasWeather, Converter={StaticResource Show}}">
                                             <TextBlock Text="{Binding [weatherCity], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"
                                                        VerticalAlignment="Center" Margin="2,0,8,0"/>
-                                            <TextBox Text="{Binding WeatherCity, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="220"/>
+                                            <TextBox Text="{Binding WeatherCity, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FlatBox}" Width="220"
+                                                       AutomationProperties.Name="{Binding [weatherCity], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"/>
                                         </StackPanel>
                                         <TextBlock Text="{Binding [weatherCityHint], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="10" Foreground="{StaticResource Muted}"
                                                    Margin="2,6,0,0" TextWrapping="Wrap" Visibility="{Binding HasWeather, Converter={StaticResource Show}}"/>
@@ -412,6 +691,8 @@
                                     Command="{Binding RestoreOriginalCommand}"/>
                             <Button Content="{Binding [folder], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,10,0"
                                     Command="{Binding OpenFolderCommand}"/>
+                            <Button Content="{Binding [importEnv], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,10,0"
+                                    Command="{Binding ImportCommand}"/>
                             <Button Content="{Binding [newPreset], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Background="#FFB547" Foreground="#101114" FontWeight="Bold"
                                     Command="{Binding AddCommand}"/>
                         </StackPanel>
@@ -427,6 +708,9 @@
                         <Run Text="   ·   "/>
                         <Run x:Name="Usage"/>
                     </TextBlock>
+                    <Button Content="{Binding [undo], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                            Visibility="{Binding CanUndoDelete, Converter={StaticResource Show}}"
+                            Command="{Binding UndoDeleteCommand}"/>
                 </StackPanel>
             </Grid>
         </Border>

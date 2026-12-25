@@ -7,13 +7,26 @@ namespace WinDock.Services;
 
 public enum WeatherStatus { Loading, Ok, NoPlace, NotFound, Offline, Limited }
 
-public sealed record WeatherHour(DateTime Time, double Temp, int Code, bool Day);
+public sealed record WeatherHour(DateTime Time, double Temp, int Code, bool Day, int? Rain);
 
-public sealed record WeatherReport(string Place, double Temp, double Feels, int Code, bool Day, double High, double Low,
-    IReadOnlyList<WeatherHour> Hours, DateTime FetchedAt);
+public sealed record WeatherDay(double? High, double? Low, int? Code);
+
+public sealed record WeatherReport(string Place, double Temp, double? Feels, int Code, bool Day, double? High, double? Low,
+    int? Humidity, double? Wind, IReadOnlyList<WeatherHour> Hours, WeatherDay Tomorrow, DateTime FetchedAt, DateTime CityNow)
+{
+    public WeatherHour? RainHour => Hours.FirstOrDefault(h => h.Rain >= Weather.RainAlert);
+
+    public WeatherReport Ahead(DateTime local)
+    {
+        var at = CityNow + (local - FetchedAt);
+        return this with { Hours = Hours.Where(h => h.Time > at).ToList() };
+    }
+}
 
 public sealed class Weather
 {
+    public const int RainShown = 10;
+    public const int RainAlert = 50;
     public static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10);
     static readonly TimeSpan Gap = TimeSpan.FromSeconds(9);
     static readonly TimeSpan Retry = TimeSpan.FromMinutes(2);
@@ -26,7 +39,8 @@ public sealed class Weather
     string? place;
     (double Lat, double Lon, string Name)? spot;
 
-    public WeatherReport? Last { get; private set; }
+    WeatherReport? last;
+    public WeatherReport? Last => last?.Ahead(DateTime.Now);
     public WeatherStatus Status { get; private set; } = WeatherStatus.Loading;
     public string? Place => place;
 
@@ -41,6 +55,8 @@ public sealed class Weather
 
     public string Show(double celsius) => Degrees(Fahrenheit ? celsius * 9 / 5 + 32 : celsius);
 
+    public string Speed(double kmh) => Fahrenheit ? $"{(int)Math.Round(kmh * 0.621371)} mph" : $"{(int)Math.Round(kmh)} km/h";
+
     public void Tick(DateTime now, string? city)
     {
         city = string.IsNullOrWhiteSpace(city) ? null : city.Trim();
@@ -48,7 +64,7 @@ public sealed class Weather
         {
             place = city;
             spot = null;
-            Last = null;
+            last = null;
             Status = WeatherStatus.Loading;
             lastTry = DateTime.MinValue;
         }
@@ -79,11 +95,12 @@ public sealed class Weather
             }
             spot = at;
             var url = FormattableString.Invariant($"https://api.open-meteo.com/v1/forecast?latitude={at.Lat:0.####}&longitude={at.Lon:0.####}") +
-                "&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
-                "&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto";
+                "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m" +
+                "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
+                "&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=2&timezone=auto";
             var report = Parse(await Http.GetStringAsync(url), at.Name, DateTime.Now);
             if (asked != place) return;
-            Last = report ?? Last;
+            last = report ?? last;
             Status = report is null ? WeatherStatus.Offline : WeatherStatus.Ok;
         }
         catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
@@ -133,31 +150,57 @@ public sealed class Weather
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (!root.TryGetProperty("current", out var current)) return null;
-        var now = Time(current.GetProperty("time"));
-        var hourly = root.GetProperty("hourly");
-        var times = hourly.GetProperty("time");
-        var temps = hourly.GetProperty("temperature_2m");
-        var codes = hourly.GetProperty("weather_code");
-        var days = hourly.TryGetProperty("is_day", out var d) ? d : default;
-        var hours = new List<WeatherHour>();
-        for (var i = 0; i < times.GetArrayLength() && hours.Count < 12; i++)
+        try
         {
-            var t = Time(times[i]);
-            if (t <= now || temps[i].ValueKind != JsonValueKind.Number) continue;
-            hours.Add(new WeatherHour(t, temps[i].GetDouble(), codes[i].GetInt32(), days.ValueKind != JsonValueKind.Array || days[i].GetInt32() == 1));
+            var now = Time(current.GetProperty("time"));
+            var hourly = root.GetProperty("hourly");
+            var times = hourly.GetProperty("time");
+            var temps = hourly.GetProperty("temperature_2m");
+            var codes = hourly.GetProperty("weather_code");
+            var days = Field(hourly, "is_day");
+            var rains = Field(hourly, "precipitation_probability");
+            var hours = new List<WeatherHour>();
+            for (var i = 0; i < times.GetArrayLength() && hours.Count < 12; i++)
+            {
+                var t = Time(times[i]);
+                if (t <= now || temps[i].ValueKind != JsonValueKind.Number || codes[i].ValueKind != JsonValueKind.Number) continue;
+                hours.Add(new WeatherHour(t, temps[i].GetDouble(), codes[i].GetInt32(), Num(At(days, i)) != 0, (int?)Num(At(rains, i))));
+            }
+            var daily = root.GetProperty("daily");
+            var max = Field(daily, "temperature_2m_max");
+            var min = Field(daily, "temperature_2m_min");
+            var dailyCodes = Field(daily, "weather_code");
+            return new WeatherReport(place,
+                current.GetProperty("temperature_2m").GetDouble(),
+                Num(Field(current, "apparent_temperature")),
+                current.GetProperty("weather_code").GetInt32(),
+                current.GetProperty("is_day").GetInt32() == 1,
+                Num(At(max, 0)), Num(At(min, 0)),
+                (int?)Num(Field(current, "relative_humidity_2m")),
+                Num(Field(current, "wind_speed_10m")),
+                hours,
+                new WeatherDay(Num(At(max, 1)), Num(At(min, 1)), (int?)Num(At(dailyCodes, 1))),
+                fetchedAt, now);
         }
-        var daily = root.GetProperty("daily");
-        return new WeatherReport(place,
-            current.GetProperty("temperature_2m").GetDouble(),
-            current.GetProperty("apparent_temperature").GetDouble(),
-            current.GetProperty("weather_code").GetInt32(),
-            current.GetProperty("is_day").GetInt32() == 1,
-            daily.GetProperty("temperature_2m_max")[0].GetDouble(),
-            daily.GetProperty("temperature_2m_min")[0].GetDouble(),
-            hours, fetchedAt);
+        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException or FormatException or IndexOutOfRangeException)
+        {
+            return null;
+        }
     }
 
     static DateTime Time(JsonElement e) => DateTime.Parse(e.GetString()!, CultureInfo.InvariantCulture);
+
+    static JsonElement Field(JsonElement obj, string name) => obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) ? v : default;
+
+    static JsonElement At(JsonElement array, int i) => array.ValueKind == JsonValueKind.Array && i < array.GetArrayLength() ? array[i] : default;
+
+    static double? Num(JsonElement e) => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : null;
+
+    public static string Hour(DateTime time) =>
+        Loc.Instance.Language == Loc.Portuguese ? $"{time:HH}h" : time.ToString("h tt", CultureInfo.InvariantCulture);
+
+    public static string? RainNote(WeatherReport report) =>
+        report.RainHour is { Rain: { } chance } hour ? Loc.F("weatherRainAt", Hour(hour.Time), chance) : null;
 
     public static (string Glyph, string Key) Describe(int code, bool day) => code switch
     {

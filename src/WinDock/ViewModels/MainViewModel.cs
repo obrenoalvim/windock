@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.Json;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,10 +16,12 @@ public sealed partial class MainViewModel : ObservableObject
     readonly PresetStore store;
     readonly TaskbarService taskbar;
     readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(5) };
+    ProgramTrigger triggers = new();
     (PresetViewModel Preset, bool Auto)? pending;
     string? lastScheduledId;
     bool scheduleStarted;
-    int lastMinute = -1;
+    long lastMinute = -1;
+    (PresetViewModel Preset, int Index, bool Active, string? Fallback)? deleted;
 
     public MainViewModel(PresetStore store, TaskbarService taskbar, Settings settings)
     {
@@ -26,8 +29,14 @@ public sealed partial class MainViewModel : ObservableObject
         this.taskbar = taskbar;
         Settings = settings;
         Dock = new DockOptions(settings);
+        PinTaskbar = PinTaskbarAsync;
         Always = new PresetViewModel(new Preset { Id = "always", Name = "Always pinned", Items = settings.AlwaysPinned, Widgets = [] }, 0, Save);
-        tick.Tick += (_, _) => Tick();
+        tick.Tick += (_, _) => Tick(DateTime.Now);
+        Presets.CollectionChanged += (_, e) =>
+        {
+            if (outputs is null || e.NewItems is null) return;
+            foreach (PresetViewModel preset in e.NewItems) preset.ShowOutputs(outputs);
+        };
     }
 
     public Settings Settings { get; }
@@ -35,9 +44,33 @@ public sealed partial class MainViewModel : ObservableObject
     public PresetStore Store => store;
     public ObservableCollection<PresetViewModel> Presets { get; } = [];
     public PresetViewModel Always { get; }
+    public Func<IReadOnlyList<AppWindow>> OpenWindows { get; set; } = () => [];
 
-    public event Action<string>? Notice;
+    readonly List<string> early = [];
+    Action<string>? notice;
+
+    public event Action<string>? Notice
+    {
+        add
+        {
+            notice += value;
+            if (value is null || early.Count == 0) return;
+            var waiting = string.Join('\n', early);
+            early.Clear();
+            value(waiting);
+        }
+        remove => notice -= value;
+    }
     public event Action<PresetViewModel>? PresetChanged;
+    public event Action? RestartRequested;
+    public event Action? Flushing;
+    public Func<string, string?> PickSavePath { get; set; } = _ => null;
+    public Func<string?> PickOpenPath { get; set; } = () => null;
+    public Func<Preset, bool> ConfirmImport { get; set; } = _ => false;
+    public ObservableCollection<RestoreChoice> Copies { get; } = [];
+    public bool HasCopies => Copies.Count > 0;
+    public bool CanUndo => SafeFile.CanUndo;
+    public bool CanUndoDelete => deleted is not null;
 
     [ObservableProperty] string status = "";
     [ObservableProperty] string nextText = "";
@@ -48,9 +81,90 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsIdle => !IsBusy;
 
-    public void Notify(string text) => Notice?.Invoke(text);
+    public void Notify(string text)
+    {
+        if (notice is null) early.Add(text);
+        else notice(text);
+    }
 
     public void SaveQuietly(PresetViewModel p) => store.Save(p.Model);
+
+    public event Action<int, Action>? Arranged;
+
+    public void SavePlaces(PresetViewModel preset)
+    {
+        var places = WindowPlaces.Capture(Always.Model.Items, preset.Model.Items, OpenWindows());
+        if (places.Count == 0)
+        {
+            Notify(Loc.T("placeNothing"));
+            return;
+        }
+        preset.Model.Places = WindowPlaces.Merge(preset.Model.Places, places, preset.Model.Items);
+        store.Save(preset.Model);
+        preset.RefreshPlaces();
+        Notify(Loc.F("placeSaved", places.Count));
+    }
+
+    public void ForgetPlaces(PresetViewModel preset)
+    {
+        preset.Model.Places = null;
+        store.Save(preset.Model);
+        preset.RefreshPlaces();
+    }
+
+    public void ArrangeWindows(PresetViewModel preset)
+    {
+        if (preset.Model.Places is not { } places) return;
+        var moved = WindowPlaces.Arrange([.. Always.Model.Items, .. preset.Model.Items], places, OpenWindows());
+        if (moved.Count == 0) Notify(Loc.T("placeNone"));
+        ReportArranged(moved);
+    }
+
+    public void ReportArranged(IReadOnlyList<MovedWindow> moved)
+    {
+        if (moved.Count > 0) Arranged?.Invoke(moved.Count, () => WindowPlaces.Undo(moved));
+    }
+
+    public Func<Preset, Task> PinTaskbar { get; set; }
+    public DesktopHooks Desktop { get; set; } = EnvironmentLook.Windows;
+    public Task Looks { get; private set; } = Task.CompletedTask;
+    IReadOnlyList<AudioDevice>? outputs;
+
+    public Task EnterEnvironmentAsync(Preset model) =>
+        model.Wallpaper is null && model.Output is null ? Looks : QueueLook(() => EnvironmentLook.Apply(model, Settings, Desktop));
+
+    Task QueueLook(Func<IReadOnlyList<string>> work) => Looks = RunAfter(Looks, work);
+
+    async Task RunAfter(Task previous, Func<IReadOnlyList<string>> work)
+    {
+        await previous;
+        try
+        {
+            var notes = await EnvironmentLook.RunAsync(work);
+            Settings.Save();
+            OnPropertyChanged(nameof(CanRestoreWallpaper));
+            foreach (var note in notes) Notify(note);
+        }
+        catch (Exception e) { App.Log(e); }
+    }
+
+    public void RefreshOutputs()
+    {
+        outputs = Desktop.Outputs();
+        foreach (var preset in Presets) preset.ShowOutputs(outputs);
+    }
+
+    public void SetWallpaper(PresetViewModel preset, string? path)
+    {
+        if (path is null || EnvironmentLook.UsableImage(path)) preset.WallpaperPath = path;
+        else Notify(Loc.T("lookBadImage"));
+    }
+
+    public void UseCurrentWallpaper(PresetViewModel preset) => SetWallpaper(preset, Desktop.ReadWallpaper().Values.FirstOrDefault(p => p.Length > 0) ?? "");
+
+    public bool CanRestoreWallpaper => Settings.OriginalWallpaper is not null;
+
+    public Task RestoreWallpaperAsync() => QueueLook(() => EnvironmentLook.RestoreWallpaper(Settings, Desktop));
 
     public bool AutoSwitch
     {
@@ -68,7 +182,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Reload();
         tick.Start();
-        Tick();
+        Tick(DateTime.Now);
         updates.Tick += async (_, _) => await CheckUpdatesAsync();
         updates.Start();
         _ = FirstUpdateCheckAsync();
@@ -111,6 +225,7 @@ public sealed partial class MainViewModel : ObservableObject
         MarkActive();
         scheduleStarted = false;
         lastMinute = -1;
+        triggers = new ProgramTrigger();
     }
 
     PresetViewModel? ScheduledNow()
@@ -131,11 +246,27 @@ public sealed partial class MainViewModel : ObservableObject
         Active = Presets.FirstOrDefault(p => p.IsActive);
     }
 
-    void SetActive(string? id)
+    bool SetActive(string? id)
     {
+        var entered = id != Settings.ActiveId;
+        var previous = Settings.ActiveId;
         Settings.ActiveId = id;
-        Settings.Save();
+        var saved = true;
+        try { Settings.Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            saved = false;
+            Status = Loc.F("failed", e.Message);
+            Notify(Status);
+            if (previous is null || Presets.Any(p => p.Id == previous))
+            {
+                Settings.ActiveId = previous;
+                return false;
+            }
+        }
         MarkActive();
+        if (entered && Active is { } now) _ = EnterEnvironmentAsync(now.Model);
+        return saved;
     }
 
     void Save(PresetViewModel p)
@@ -151,14 +282,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     bool CanApply(PresetViewModel preset) => !Settings.SyncTaskbar || preset.HasItems;
 
+    bool CanApplyModel(Preset model) => CanApply(Presets.First(p => p.Model == model));
+
     public async Task ApplyAsync(PresetViewModel preset, bool auto)
     {
+        if (!auto && preset.Id != Settings.ActiveId) triggers.ManualSwitch();
         if (!Settings.SyncTaskbar)
         {
-            if (preset.Id == Settings.ActiveId) return;
-            SetActive(preset.Id);
+            if (IsBusy || preset.Id == Settings.ActiveId) return;
+            if (!SetActive(preset.Id)) return;
             Status = Loc.F("environmentNow", preset.Model.Name);
-            if (auto && Settings.Notify) Notice?.Invoke($"{preset.Glyph}  {preset.Model.Name}");
+            if (auto && Settings.Notify) notice?.Invoke($"{preset.Glyph}  {preset.Model.Name}");
             return;
         }
         if (IsBusy)
@@ -168,7 +302,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (!preset.HasItems)
         {
-            Notice?.Invoke(Loc.F("noPrograms", preset.Model.Name));
+            notice?.Invoke(Loc.F("noPrograms", preset.Model.Name));
             return;
         }
 
@@ -176,18 +310,17 @@ public sealed partial class MainViewModel : ObservableObject
         Status = Loc.F("switching", preset.Model.Name);
         try
         {
-            taskbar.BackupOnce();
-            var current = taskbar.Capture();
-            var built = PinBuilder.Build(preset.Model, current, Settings.AlwaysPinned);
-            if (!TaskbarService.SamePins(current, built)) await Task.Run(() => taskbar.Apply(built));
-            SetActive(preset.Id);
-            Status = Loc.F("taskbarNow", preset.Model.Name);
-            if (!auto || Settings.Notify) Notice?.Invoke($"{preset.Glyph}  {preset.Model.Name}");
+            await PinTaskbar(preset.Model);
+            if (SetActive(preset.Id))
+            {
+                Status = Loc.F("taskbarNow", preset.Model.Name);
+                if (!auto || Settings.Notify) notice?.Invoke($"{preset.Glyph}  {preset.Model.Name}");
+            }
         }
         catch (Exception e)
         {
             Status = Loc.F("failed", e.Message);
-            Notice?.Invoke(Status);
+            notice?.Invoke(Status);
         }
         finally { IsBusy = false; }
 
@@ -196,6 +329,14 @@ public sealed partial class MainViewModel : ObservableObject
             pending = null;
             await ApplyAsync(next, nextAuto);
         }
+    }
+
+    async Task PinTaskbarAsync(Preset model)
+    {
+        taskbar.BackupOnce();
+        var current = taskbar.Capture();
+        var built = PinBuilder.Build(model, current, Settings.AlwaysPinned);
+        if (!TaskbarService.SamePins(current, built)) await Task.Run(() => taskbar.Apply(built));
     }
 
     public async Task ApplyIndexAsync(int index)
@@ -207,7 +348,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (IsBusy || taskbar.LoadBackup() is not { } original)
         {
-            Notice?.Invoke(Loc.T("noBackup"));
+            notice?.Invoke(Loc.T("noBackup"));
             return;
         }
         IsBusy = true;
@@ -215,7 +356,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             await Task.Run(() => taskbar.Apply(original));
-            if (Settings.SyncTaskbar) SetActive(null);
+            if (Settings.SyncTaskbar && !SetActive(null)) return;
             Status = Loc.T("restored");
         }
         catch (Exception e) { Status = Loc.F("failed", e.Message); }
@@ -228,11 +369,63 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     void OpenFolder() => System.Diagnostics.Process.Start("explorer.exe", store.Dir);
 
+    public void RefreshCopies()
+    {
+        Copies.Clear();
+        foreach (var point in SafeFile.Days().Where(p => p.Environments > 0)) Copies.Add(new RestoreChoice(point.Day, point.Environments));
+        OnPropertyChanged(nameof(HasCopies));
+        OnPropertyChanged(nameof(CanUndo));
+    }
+
+    [RelayCommand]
+    void RestoreCopy(RestoreChoice choice)
+    {
+        if (!choice.Armed)
+        {
+            foreach (var other in Copies) other.Armed = other == choice;
+            return;
+        }
+        Revert(() => SafeFile.Restore(choice.Day, Flush), Loc.F("copyRestored", choice.Title), Loc.T("copyNone"));
+    }
+
+    [RelayCommand]
+    void UndoRestore()
+    {
+        Revert(() => SafeFile.UndoRestore(Flush), Loc.T("copyUndone"), Loc.T("undoNone"));
+    }
+
+    void Flush()
+    {
+        Dock.Flush();
+        Flushing?.Invoke();
+    }
+
+    void Revert(Func<bool> revert, string done, string none)
+    {
+        try
+        {
+            if (!revert())
+            {
+                Notify(none);
+                return;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Notify(Loc.F("failed", e.Message));
+            return;
+        }
+        Settings.Frozen = store.Frozen = true;
+        Notify(done);
+        IsBusy = true;
+        RestartRequested?.Invoke();
+    }
+
     [RelayCommand]
     void UseCurrent(PresetViewModel preset)
     {
         preset.ReplaceItems(PinBuilder.Import(taskbar.Capture()));
-        if (Settings.SyncTaskbar) SetActive(preset.Id);
+        if (Settings.SyncTaskbar && !SetActive(preset.Id)) return;
         Status = Loc.F("copiedCurrent", preset.Model.Name);
     }
 
@@ -247,7 +440,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void AddPrograms(PresetViewModel preset, IEnumerable<PinItem> items)
     {
         var known = new HashSet<string>();
-        foreach (var existing in preset.Model.Items) PinBuilder.TryAdd(known, existing);
+        foreach (var existing in PinGroups.Flatten(preset.Model.Items)) PinBuilder.TryAdd(known, existing);
         var fresh = new List<PinItem>();
         var skipped = 0;
         foreach (var item in items)
@@ -259,11 +452,40 @@ public sealed partial class MainViewModel : ObservableObject
         if (skipped > 0) Status = skipped == 1 ? Loc.T("dupOne") : Loc.F("dupMany", skipped);
     }
 
+    public void AddTriggers(PresetViewModel preset, IEnumerable<PinItem> items)
+    {
+        var refused = false;
+        var full = false;
+        foreach (var item in items)
+        {
+            if (ProgramTrigger.ExeOf(item) is not { } exe) refused = true;
+            else if (!preset.AddTrigger(exe) && preset.Model.Triggers?.Count >= ProgramTrigger.Max) full = true;
+        }
+        if (refused) Notify(Loc.T("triggerRefused"));
+        if (full) Notify(Loc.T("triggerFull"));
+    }
+
+    string NewId()
+    {
+        var stamp = $"preset-{DateTime.Now:HHmmss}";
+        var id = stamp;
+        for (var n = 2; Presets.Any(p => p.Id == id); n++) id = $"{stamp}-{n}";
+        return id;
+    }
+
+    string CopyName(string name)
+    {
+        var candidate = $"{name} {Loc.T("copySuffix")}";
+        for (var n = 2; Presets.Any(p => p.Model.Name == candidate); n++)
+            candidate = $"{name} {Loc.F("copyNumbered", n)}";
+        return candidate;
+    }
+
     [RelayCommand]
     void Add()
     {
         var n = Presets.Count + 1;
-        var id = $"preset-{DateTime.Now:HHmmss}";
+        var id = NewId();
         var model = new Preset
         {
             Id = id,
@@ -278,24 +500,144 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    void Delete(PresetViewModel preset)
+    void Duplicate(PresetViewModel source)
     {
-        store.Delete(preset.Model);
-        Presets.Remove(preset);
-        if (Settings.ActiveId == preset.Id) SetActive(Settings.SyncTaskbar ? null : (ScheduledNow() ?? Presets.FirstOrDefault())?.Id);
+        var model = JsonSerializer.Deserialize<Preset>(JsonSerializer.Serialize(source.Model, Json.Options), Json.Options)!;
+        model.Id = NewId();
+        model.Name = CopyName(source.Model.Name);
+        model.Schedule = [];
+        model.Triggers = null;
+        if (model.Widgets is { } widgets)
+            foreach (var spec in widgets.Where(w => w.Kind is WidgetSpec.Stopwatch or WidgetSpec.Timer or WidgetSpec.Reminders)) spec.Text = null;
+        model.FilePath = store.NewPath(model.Id);
+        store.Save(model);
+        Presets.Add(new PresetViewModel(model, Presets.Count + 1, Save));
+        Status = Loc.F("presetCopied", model.Name);
     }
 
-    void Tick()
+    [RelayCommand]
+    void Export(PresetViewModel preset)
     {
-        var now = DateTime.Now;
-        if (now.Minute != lastMinute)
+        if (PickSavePath(PresetShare.FileName(preset.Model.Name)) is not { } path) return;
+        try { File.WriteAllText(path, PresetShare.Export(preset.Model)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            lastMinute = now.Minute;
+            Notify(Loc.F("failed", e.Message));
+            return;
+        }
+        Status = Loc.T("exported");
+    }
+
+    [RelayCommand]
+    void Import()
+    {
+        if (PickOpenPath() is not { } path) return;
+        Preset model;
+        try { model = PresetShare.Load(path); }
+        catch (InvalidDataException e)
+        {
+            Notify(e.Message);
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Notify(Loc.F("failed", e.Message));
+            return;
+        }
+        if (!ConfirmImport(model)) return;
+
+        var id = NewId();
+        model.Id = id;
+        model.Name = Presets.Any(p => p.Model.Name == model.Name) ? CopyName(model.Name) : model.Name;
+        model.FilePath = store.NewPath(id);
+        store.Save(model);
+        Presets.Add(new PresetViewModel(model, Presets.Count + 1, Save));
+        RefreshNext(DateTime.Now);
+
+        var missing = PinGroups.Flatten(model.Items).Count(i => !i.Exists && !i.Separator);
+        Status = missing switch
+        {
+            0 => Loc.T("imported"),
+            1 => Loc.T("importedMissingOne"),
+            _ => Loc.F("importedMissing", missing)
+        };
+    }
+
+    [RelayCommand]
+    void Delete(PresetViewModel preset)
+    {
+        var index = Presets.IndexOf(preset);
+        var wasActive = Settings.ActiveId == preset.Id;
+        if (!store.Delete(preset.Model))
+        {
+            Notify(Loc.F("presetKept", preset.Model.Name));
+            return;
+        }
+        Presets.Remove(preset);
+        if (wasActive) SetActive(Settings.SyncTaskbar ? null : (ScheduledNow() ?? Presets.FirstOrDefault())?.Id);
+        deleted = (preset, index, wasActive, Settings.ActiveId);
+        OnPropertyChanged(nameof(CanUndoDelete));
+        Status = Loc.F("presetDeleted", preset.Model.Name);
+    }
+
+    [RelayCommand]
+    void UndoDelete()
+    {
+        if (deleted is not { } gone) return;
+        deleted = null;
+        OnPropertyChanged(nameof(CanUndoDelete));
+        Presets.Insert(Math.Min(gone.Index, Presets.Count), gone.Preset);
+        store.Save(gone.Preset.Model);
+        RefreshNext(DateTime.Now);
+        if (gone.Active && Settings.ActiveId == gone.Fallback) SetActive(gone.Preset.Id);
+        Status = Loc.F("presetRestored", gone.Preset.Model.Name);
+    }
+
+    public void ForgetDeleted()
+    {
+        if (deleted is null) return;
+        deleted = null;
+        OnPropertyChanged(nameof(CanUndoDelete));
+        Status = "";
+    }
+
+    public void Evaluate() => Tick(DateTime.Now);
+
+    void Tick(DateTime now)
+    {
+        var minute = now.Ticks / TimeSpan.TicksPerMinute;
+        if (minute != lastMinute)
+        {
+            lastMinute = minute;
             RefreshNext(now);
         }
 
+        var models = Presets.Select(p => p.Model).ToList();
+        triggers.Observe(now, models, OpenWindows().Where(w => w.Exe is not null).Select(w => Path.GetFileName(w.Exe!)));
         if (IsBusy) return;
-        var scheduled = ScheduleResolver.At(Presets.Select(p => p.Model), now);
+        var scheduled = ScheduleResolver.At(models, now);
+        if (Settings.AutoSwitch)
+        {
+            if (triggers.Engage(models, Settings.ActiveId, CanApplyModel) is { } won)
+            {
+                scheduleStarted = true;
+                lastScheduledId = scheduled?.Id;
+                _ = ApplyAsync(Presets.First(p => p.Model == won), auto: true);
+                return;
+            }
+            if (triggers.Release(models, scheduled, Settings.ActiveId, CanApplyModel) is { } back)
+            {
+                _ = ApplyAsync(Presets.First(p => p.Model == back), auto: true);
+                return;
+            }
+            if (triggers.Holds(models, CanApplyModel))
+            {
+                scheduleStarted = true;
+                lastScheduledId = scheduled?.Id;
+                return;
+            }
+        }
+        else triggers.Forget();
         if (scheduleStarted && scheduled?.Id == lastScheduledId) return;
         scheduleStarted = true;
         lastScheduledId = scheduled?.Id;
@@ -311,6 +653,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Save();
         Always.RefreshText();
         foreach (var p in Presets) p.RefreshText();
+        RefreshCopies();
         RefreshNext(DateTime.Now);
         Status = "";
     }

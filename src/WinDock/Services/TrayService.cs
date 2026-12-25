@@ -12,6 +12,7 @@ public sealed class TrayService : IDisposable
     readonly Action welcome;
     readonly DockViewModel dock;
     readonly Forms.NotifyIcon icon;
+    Forms.ContextMenuStrip? contextMenu;
 
     public TrayService(MainViewModel vm, Action open, Action toggle, DockViewModel dock, Action welcome)
     {
@@ -25,19 +26,27 @@ public sealed class TrayService : IDisposable
         {
             Icon = new Icon(stream),
             Text = "WinDock",
-            Visible = true,
-            ContextMenuStrip = new Forms.ContextMenuStrip()
+            Visible = true
         };
         icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) toggle(); };
-        icon.ContextMenuStrip.Opening += (_, _) => Rebuild();
+        icon.MouseDown += (_, e) =>
+        {
+            if (e.Button != Forms.MouseButtons.Right) return;
+            icon.ContextMenuStrip = contextMenu ??= new Forms.ContextMenuStrip();
+            Rebuild();
+        };
 
-        vm.Notice += text => icon.ShowBalloonTip(2500, "WinDock", text, Forms.ToolTipIcon.None);
+        var shown = "";
+        vm.Notice += text => icon.ShowBalloonTip(2500, "WinDock", shown = text, Forms.ToolTipIcon.None);
+        icon.BalloonTipClicked += (_, _) => { if (shown == Loc.T("powerWarn")) Power.Shared.Cancel(); };
     }
 
     void Rebuild()
     {
-        var menu = icon.ContextMenuStrip!.Items;
+        var menu = contextMenu!.Items;
+        var old = menu.Cast<Forms.ToolStripItem>().ToArray();
         menu.Clear();
+        foreach (var item in old) item.Dispose();
         if (vm.Dock.NewVersion is { } version)
         {
             menu.Add(Loc.F("updateDownload", version), null, (_, _) => Launcher.OpenFile(Updates.Page));
@@ -87,5 +96,6 @@ public sealed class TrayService : IDisposable
     {
         icon.Visible = false;
         icon.Dispose();
+        contextMenu?.Dispose();
     }
 }

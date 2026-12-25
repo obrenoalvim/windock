@@ -4,13 +4,35 @@ using WinDock.Models;
 
 namespace WinDock.Services;
 
+public sealed record HiddenWindow(long Handle, int Pid, DateTime Started)
+{
+    public static HiddenWindow Of(nint window)
+    {
+        Native.GetWindowThreadProcessId(window, out var pid);
+        DateTime started = default;
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            started = p.StartTime.ToUniversalTime();
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return new HiddenWindow(window, pid, started);
+    }
+
+    public static bool Owns(HiddenWindow saved, HiddenWindow now) => now.Pid != 0 && saved == now;
+}
+
 public sealed class ShellState
 {
     public int Pid { get; set; }
     public DateTime Started { get; set; }
     public bool TaskbarHidden { get; set; }
     public bool RestoreAutoHide { get; set; }
+    public List<HiddenWindow> Hidden { get; set; } = [];
     public List<long> HiddenWindows { get; set; } = [];
+
+    public IEnumerable<nint> ToShow(Func<nint, HiddenWindow> now) =>
+        Hidden.Where(w => HiddenWindow.Owns(w, now((nint)w.Handle))).Select(w => (nint)w.Handle).Concat(HiddenWindows.Select(h => (nint)h));
 
     public static string FilePath { get; set; } = Path.Combine(Settings.Dir, "shell-state.json");
 
@@ -20,11 +42,7 @@ public sealed class ShellState
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    public void Save()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json.Options));
-    }
+    public void Save() => SafeFile.Write(FilePath, JsonSerializer.Serialize(this, Json.Options));
 
     public static void Delete()
     {
@@ -87,8 +105,8 @@ public sealed class ShellGuard : IDisposable
     {
         if (s.RestoreAutoHide && IsAutoHide()) SetState(GetState() & ~AbsAutoHide);
         foreach (var bar in Bars()) Native.ShowWindow(bar, Native.SW_SHOWNA);
-        foreach (var h in s.HiddenWindows)
-            if (Native.IsWindow((nint)h)) Native.ShowWindow((nint)h, Native.SW_SHOWNA);
+        foreach (var window in s.ToShow(HiddenWindow.Of))
+            if (Native.IsWindow(window)) Native.ShowWindow(window, Native.SW_SHOWNA);
     }
 
     public void HideTaskbar()
@@ -97,7 +115,12 @@ public sealed class ShellGuard : IDisposable
         {
             state.RestoreAutoHide = !IsAutoHide();
             state.TaskbarHidden = true;
-            Persist();
+            if (!Persist())
+            {
+                state.TaskbarHidden = false;
+                state.RestoreAutoHide = false;
+                return;
+            }
         }
         peeking = false;
         Enforce();
@@ -131,9 +154,9 @@ public sealed class ShellGuard : IDisposable
 
     public void SetHiddenWindows(IEnumerable<nint> handles)
     {
-        var list = handles.Select(h => (long)h).ToList();
-        if (list.SequenceEqual(state.HiddenWindows)) return;
-        state.HiddenWindows = list;
+        var list = handles.ToList();
+        if (list.Select(h => (long)h).SequenceEqual(state.Hidden.Select(w => w.Handle))) return;
+        state.Hidden = list.Select(HiddenWindow.Of).ToList();
         Persist();
     }
 
@@ -151,15 +174,21 @@ public sealed class ShellGuard : IDisposable
 
     public static bool TaskbarAutoHides() => IsAutoHide();
 
-    void Persist()
+    bool Persist()
     {
-        if (!state.TaskbarHidden && state.HiddenWindows.Count == 0)
+        if (!state.TaskbarHidden && state.Hidden.Count == 0)
         {
             ShellState.Delete();
-            return;
+            return true;
         }
-        state.Save();
+        try { state.Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            App.Log(e);
+            return false;
+        }
         StartWatchdog();
+        return true;
     }
 
     void StartWatchdog()
@@ -206,7 +235,7 @@ public sealed class ShellGuard : IDisposable
     {
         Restore(state);
         state.TaskbarHidden = false;
-        state.HiddenWindows.Clear();
+        state.Hidden.Clear();
         ShellState.Delete();
     }
 }

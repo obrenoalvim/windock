@@ -12,4 +12,10 @@ static class UserIdle
         if (!Native.GetLastInputInfo(ref info)) return Unknown;
         return TimeSpan.FromMilliseconds((uint)Environment.TickCount - info.Time);
     }
+
+    public static TimeSpan Slept()
+    {
+        Native.QueryUnbiasedInterruptTime(out var awake);
+        return TimeSpan.FromMilliseconds(Native.GetTickCount64()) - TimeSpan.FromTicks((long)awake);
+    }
 }

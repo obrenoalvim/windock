@@ -336,7 +336,7 @@ public sealed class WelcomeWindow : Window
     {
         var options = main.Dock;
         var themes = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
-        foreach (var theme in DockTheme.All)
+        foreach (var theme in DockTheme.Choices(options.Custom))
             themes.Children.Add(Chip(Loc.T("theme" + char.ToUpperInvariant(theme.Id[0]) + theme.Id[1..]), options.Theme == theme.Id, () =>
             {
                 options.Theme = theme.Id;

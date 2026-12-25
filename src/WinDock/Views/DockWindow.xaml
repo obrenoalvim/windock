@@ -45,6 +45,10 @@
             <GradientStop Color="#7459B8" Offset="0"/>
             <GradientStop Color="#5132AD" Offset="1"/>
         </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WInterval" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#1C6B59" Offset="0"/>
+            <GradientStop Color="#124A3D" Offset="1"/>
+        </LinearGradientBrush>
         <LinearGradientBrush x:Key="WCountdown" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#3DDC97" Offset="0"/>
             <GradientStop Color="#13A86B" Offset="1"/>
@@ -64,6 +68,10 @@
         <LinearGradientBrush x:Key="WPeripherals" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#3A4250" Offset="0"/>
             <GradientStop Color="#1E232C" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WServers" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2E3D52" Offset="0"/>
+            <GradientStop Color="#18202C" Offset="1"/>
         </LinearGradientBrush>
         <SolidColorBrush x:Key="WLow" Color="#FF6B5E"/>
         <LinearGradientBrush x:Key="WMusic" StartPoint="0,0" EndPoint="1,1">
@@ -89,6 +97,106 @@
         <LinearGradientBrush x:Key="WTodo" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#60D3A3" Offset="0"/>
             <GradientStop Color="#48A37F" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WWater" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#8ED8FF" Offset="0"/>
+            <GradientStop Color="#3F9CEB" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WColorPick" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4D5A73" Offset="0"/>
+            <GradientStop Color="#2E3749" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WTextGrab" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#44685A" Offset="0"/>
+            <GradientStop Color="#2A453B" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WSearch" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#3D5A99" Offset="0"/>
+            <GradientStop Color="#283C6B" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WSnippets" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#6E5A9E" Offset="0"/>
+            <GradientStop Color="#4B3B78" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WClipboard" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2A6B75" Offset="0"/>
+            <GradientStop Color="#1A4650" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WKeepAwake" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFC766" Offset="0"/>
+            <GradientStop Color="#E8890C" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WPower" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4A59B0" Offset="0"/>
+            <GradientStop Color="#283593" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WUnits" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#256B67" Offset="0"/>
+            <GradientStop Color="#174C49" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCalc" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#3A5BD9" Offset="0"/>
+            <GradientStop Color="#2A3FA8" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WPassword" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4A5870" Offset="0"/>
+            <GradientStop Color="#2C3647" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WQrCode" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4A6B5C" Offset="0"/>
+            <GradientStop Color="#2A4339" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WDisk" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#6E5A8A" Offset="0"/>
+            <GradientStop Color="#463A5C" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WShots" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2F6E72" Offset="0"/>
+            <GradientStop Color="#1F4B4F" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WPhotos" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4B5E8A" Offset="0"/>
+            <GradientStop Color="#2E3A5C" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WUsage" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#7A5B2E" Offset="0"/>
+            <GradientStop Color="#4F3A1C" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WReminders" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#39669C" Offset="0"/>
+            <GradientStop Color="#23426A" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WDraw" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#24553F" Offset="0"/>
+            <GradientStop Color="#17392A" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCounter" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2E6F8E" Offset="0"/>
+            <GradientStop Color="#1A4A63" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WScore" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#7A4FB5" Offset="0"/>
+            <GradientStop Color="#4E2F82" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WHabits" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#8E4A6E" Offset="0"/>
+            <GradientStop Color="#5E2E48" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCalendar" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#A8322A" Offset="0"/>
+            <GradientStop Color="#7A2119" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WCurrency" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#B9A6FF" Offset="0"/>
+            <GradientStop Color="#7E62E3" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WUptime" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#8FE3D0" Offset="0"/>
+            <GradientStop Color="#4FB8A3" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WFeed" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFB38A" Offset="0"/>
+            <GradientStop Color="#E26D4A" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="WRigdeck" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#1D2126" Offset="0"/>
@@ -191,7 +299,7 @@
                         <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"
                                    Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}"/>
                         <TextBlock Text="{Binding Face.Caption}" FontFamily="{StaticResource DockFont}" FontSize="8" Foreground="{DynamicResource DockMuted}" HorizontalAlignment="Center"
-                                   MaxWidth="44" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" Visibility="{Binding Face.HasCaption, Converter={StaticResource Show}}"/>
+                                   MaxWidth="44" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,1,0,0" Visibility="{Binding Face.HasCaption, Converter={StaticResource Show}}"/>
                     </StackPanel>
                 </Viewbox>
             </Grid>
@@ -296,8 +404,35 @@
             </Grid>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:GroupTile}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}">
+                <Border CornerRadius="12" Background="{DynamicResource TileFace}" Padding="5">
+                    <ItemsControl ItemsSource="{Binding Shown}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="2" Columns="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Image Source="{Binding Icon}" Margin="2" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <Ellipse Width="5" Height="5" Fill="{DynamicResource DockInk}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-3"
+                         Visibility="{Binding IsOpen, Converter={StaticResource Show}}"/>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-3,0" MinWidth="17" Height="17"
+                        CornerRadius="8.5" Background="#FF453A" Padding="4,0" BorderBrush="#40000000" BorderThickness="1"
+                        Visibility="{Binding HasBadge, Converter={StaticResource Show}}">
+                    <TextBlock Text="{Binding BadgeText}" FontSize="9.5" FontWeight="Bold" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:SeparatorTile}">
-            <Grid Width="11" Height="{DynamicResource IconSize}">
+            <Grid Width="11" Height="{DynamicResource IconSize}" Background="Transparent" MouseRightButtonUp="OnSeparatorMenu">
                 <Rectangle Width="1" Margin="0,7" Fill="{DynamicResource DockLine}" HorizontalAlignment="Center"/>
             </Grid>
         </DataTemplate>
@@ -408,7 +543,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:StopwatchWidget}">
-            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
                 <Viewbox>
                     <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WStopwatch}">
                         <Grid Margin="10,0,6,0">
@@ -453,6 +588,21 @@
             </Grid>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:IntervalWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WInterval}">
+                        <StackPanel VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{Binding Text}" Style="{StaticResource Big}" HorizontalAlignment="Center"/>
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" Margin="0,1,0,0">
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}"/>
+                            </Viewbox>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:TodoWidget}">
             <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
                 <Viewbox>
@@ -481,6 +631,75 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:WaterWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WWater}">
+                        <Grid Margin="10,7,10,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Text}" Style="{StaticResource Big}" FontSize="15"/>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="6,0,0,2"/>
+                            </StackPanel>
+                            <Grid Grid.Row="1" Height="4">
+                                <Border CornerRadius="2" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}, ConverterParameter=track}"/>
+                                <Border CornerRadius="2" Background="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" RenderTransformOrigin="0,0.5">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding Value}"/>
+                                    </Border.RenderTransform>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:CurrencyWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WCurrency}">
+                        <StackPanel VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{Binding Pair}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Change}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:UptimeWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WUptime}">
+                        <StackPanel VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{Binding Pair}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Change}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:FeedWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WFeed}">
+                        <StackPanel VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{Binding Pair}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Change}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:CountdownWidget}">
             <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}">
                 <Viewbox>
@@ -494,6 +713,20 @@
                             <TextBlock Grid.Column="1" Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="7" LineHeight="8.5" TextWrapping="Wrap"
                                        TextTrimming="CharacterEllipsis" MaxHeight="27" VerticalAlignment="Center" Margin="5,0,0,0"/>
                         </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:WorldClockWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WClock}">
+                        <StackPanel VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{Binding Time}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding City}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                            <TextBlock Text="{Binding Offset}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
+                        </StackPanel>
                     </Border>
                 </Viewbox>
             </Grid>
@@ -796,8 +1029,57 @@
                 </Viewbox>
             </Grid>
         </DataTemplate>
+        <DataTemplate x:Key="SideSeparator">
+            <Grid Width="{DynamicResource IconSize}" Height="11" Background="Transparent" MouseRightButtonUp="OnSeparatorMenu">
+                <Rectangle Height="1" Margin="7,0" Fill="{DynamicResource DockLine}" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SideSystem">
+            <StackPanel Width="{DynamicResource IconSize}">
+                <Border Background="Transparent" Padding="0,6" Cursor="Hand" ToolTip="{Binding TrayTip}" MouseLeftButtonUp="OnTrayClick">
+                    <TextBlock Text="&#xE70E;" FontFamily="{StaticResource Glyphs}" FontSize="12" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"/>
+                </Border>
+                <Border CornerRadius="11" Margin="4,2" Padding="0,3" Background="{DynamicResource TileFace}">
+                    <StackPanel>
+                        <Border Style="{StaticResource ClusterSpot}" Margin="3,0" Padding="0,5" ToolTip="{Binding NetworkTip}" MouseLeftButtonUp="OnStatusClick">
+                            <TextBlock Text="{Binding NetworkGlyph}" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border Style="{StaticResource ClusterSpot}" Margin="3,0" Padding="0,5" ToolTip="{Binding VolumeTip}" MouseUp="OnVolumeClick" MouseWheel="OnVolumeWheel">
+                            <TextBlock Text="{Binding VolumeGlyph}" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border Style="{StaticResource ClusterSpot}" Margin="3,0" Padding="0,5" ToolTip="{Binding MicTip}" MouseLeftButtonUp="OnMicClick"
+                                Visibility="{Binding HasMic, Converter={StaticResource Show}}">
+                            <TextBlock x:Name="MicIcon" Text="{Binding MicGlyph}" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <Border Style="{StaticResource ClusterSpot}" Margin="3,0" Padding="0,5" ToolTip="{Binding BatteryTip}" MouseLeftButtonUp="OnStatusClick"
+                                Visibility="{Binding HasBattery, Converter={StaticResource Show}}">
+                            <TextBlock Text="{Binding BatteryGlyph}" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SystemSpot}" Padding="2,4" ToolTip="{Binding ClockTip}" MouseLeftButtonUp="OnClockClick">
+                    <Viewbox StretchDirection="DownOnly">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Time}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource DockInk}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Date}" FontSize="11.5" Foreground="{DynamicResource DockMuted}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Viewbox>
+                </Border>
+                <Border Height="9" Margin="7,3,7,0" Background="Transparent" Cursor="Hand" ToolTip="{Binding DesktopTip}" MouseLeftButtonUp="OnDesktopClick">
+                    <Rectangle Height="1" Fill="{DynamicResource DockLine}" VerticalAlignment="Bottom"/>
+                </Border>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding MicMuted}" Value="True">
+                    <Setter TargetName="MicIcon" Property="Foreground" Value="#FF5A4E"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <v:FaceSelector x:Key="Faces" Compact="{StaticResource CompactWidget}" MusicPause="{StaticResource MusicPause}"
-                        MusicFull="{StaticResource MusicFull}" MusicBackdrop="{StaticResource MusicBackdrop}"/>
+                        MusicFull="{StaticResource MusicFull}" MusicBackdrop="{StaticResource MusicBackdrop}"
+                        SideSystem="{StaticResource SideSystem}" SideSeparator="{StaticResource SideSeparator}"/>
 
         <DataTemplate DataType="{x:Type vm:WeatherWidget}">
             <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
@@ -1076,6 +1358,297 @@
                 </Viewbox>
             </Grid>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DiskWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WDisk}">
+                        <Grid Margin="8">
+                            <Ellipse Stroke="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}, ConverterParameter=track}" StrokeThickness="3"
+                                     Visibility="{Binding Face.HasRing, Converter={StaticResource Show}}"/>
+                            <v:RingArc x:Name="Arc" Progress="{Binding Face.Ring}" Stroke="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" StrokeThickness="3"
+                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding Face.HasRing, Converter={StaticResource Show}}"/>
+                            <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="11" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}"/>
+                            <TextBlock Text="{Binding Face.Glyph}" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Face.HasGlyph, Converter={StaticResource Show}}"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Face.Alert}" Value="True">
+                    <Setter TargetName="Arc" Property="Stroke" Value="{DynamicResource WLow}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ServersWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WServers}">
+                        <Grid Margin="6">
+                            <TextBlock Text="{Binding Face.Glyph}" FontFamily="{StaticResource Glyphs}" FontSize="12" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Top"/>
+                            <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="16" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ShotsWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WShots}">
+                        <TextBlock Text="&#xE722;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PhotosWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Face.Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WPhotos}">
+                        <Grid>
+                            <Border CornerRadius="11" Visibility="{Binding Face.HasImage, Converter={StaticResource Show}}">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Face.Image}" Stretch="UniformToFill"/>
+                                </Border.Background>
+                            </Border>
+                            <TextBlock Text="{Binding Face.Glyph}" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Face.HasGlyph, Converter={StaticResource Show}}"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UsageWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WUsage}">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="&#xE81C;" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="9.5" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ColorPickWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WColorPick}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Border x:Name="Chip" Width="30" Height="18" CornerRadius="5" Background="{Binding Swatch}" BorderBrush="{DynamicResource WBorder}" BorderThickness="1"/>
+                            <TextBlock x:Name="Dropper" Text="&#xEF3C;" FontFamily="{StaticResource Glyphs}" FontSize="15" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Code}" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasColor}" Value="False">
+                    <Setter TargetName="Chip" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasColor}" Value="True">
+                    <Setter TargetName="Dropper" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TextGrabWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WTextGrab}">
+                        <TextBlock Text="&#xE8FE;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SearchWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WSearch}">
+                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SnippetsWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WSnippets}">
+                        <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ClipboardWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WClipboard}">
+                        <TextBlock Text="&#xE77F;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:KeepAwakeWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border x:Name="Plate" Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WKeepAwake}">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="&#xEC32;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Face.Value}" Style="{StaticResource Caption}" FontSize="9" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"
+                                       Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Face.Dim}" Value="True">
+                    <Setter TargetName="Plate" Property="Opacity" Value="0.5"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PowerWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WPower}">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Face.Value}" Style="{StaticResource Caption}" FontSize="9" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"
+                                       Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UnitsWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WUnits}">
+                        <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CalcWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WCalc}">
+                        <TextBlock Text="&#xE8EF;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PasswordWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WPassword}">
+                        <TextBlock Text="&#xE72E;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:QrWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WQrCode}">
+                        <TextBlock Text="&#xED14;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ReminderWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WReminders}">
+                        <Grid>
+                            <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource Glyphs}" FontSize="16" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                            <TextBlock Text="{Binding Next}" FontSize="10" FontWeight="Bold" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HabitWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WHabits}">
+                        <Grid Margin="8">
+                            <Ellipse Stroke="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}, ConverterParameter=track}" StrokeThickness="3"
+                                     Visibility="{Binding Face.HasRing, Converter={StaticResource Show}}"/>
+                            <v:RingArc Progress="{Binding Face.Ring}" Stroke="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" StrokeThickness="3"
+                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding Face.HasRing, Converter={StaticResource Show}}"/>
+                            <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="10" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}"/>
+                            <TextBlock Text="{Binding Face.Glyph}" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Face.HasGlyph, Converter={StaticResource Show}}"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DrawWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WDraw}">
+                        <Grid>
+                            <TextBlock Text="&#xE8B1;" FontFamily="{StaticResource Glyphs}" FontSize="16" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                            <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="9" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="36" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5"
+                                       Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CounterWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WCounter}">
+                        <Grid>
+                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource Glyphs}" FontSize="16" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Face.HasGlyph, Converter={StaticResource Show}}"/>
+                            <Viewbox MaxWidth="38" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" Margin="0,6,0,0"
+                                     Visibility="{Binding Face.HasValue, Converter={StaticResource Show}}">
+                                <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="16" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"/>
+                            </Viewbox>
+                            <TextBlock Text="{Binding Face.Caption}" FontFamily="{StaticResource DockFont}" FontSize="8" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,4" Visibility="{Binding Face.HasCaption, Converter={StaticResource Show}}"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ScoreWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WScore}">
+                        <Grid>
+                            <TextBlock Text="&#xE734;" FontFamily="{StaticResource Glyphs}" FontSize="9" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,3,0,0"/>
+                            <Viewbox MaxWidth="38" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" Margin="0,4,0,0">
+                                <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="14" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"/>
+                            </Viewbox>
+                            <TextBlock Text="{Binding Face.Caption}" FontFamily="{StaticResource DockFont}" FontSize="8" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CalendarWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource IconSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border Style="{StaticResource WidgetFace}" Width="46" Background="{DynamicResource WCalendar}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Face.Value}" FontFamily="{StaticResource DockFont}" FontWeight="Bold" FontSize="16" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Face.Caption}" FontFamily="{StaticResource DockFont}" FontSize="8" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PeripheralsWidget}">
             <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
                 <Viewbox>
@@ -1139,11 +1712,20 @@
                 <Style TargetType="ContentPresenter">
                     <Setter Property="v:LensPanel.Lens" Value="{Binding Lens}"/>
                     <Setter Property="v:LensPanel.Indicator" Value="{Binding Indicator}"/>
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
                 </Style>
             </ItemsControl.ItemContainerStyle>
         </ItemsControl>
 
         <Canvas IsHitTestVisible="False">
+            <Button x:Name="FocusRing" Visibility="Collapsed" Focusable="True" IsTabStop="False" IsHitTestVisible="False"
+                    FocusVisualStyle="{x:Null}" Background="Transparent" BorderThickness="2">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="15" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
             <Border x:Name="NameTag" CornerRadius="9" Padding="10,5" Opacity="0" Background="#EB1E2029"
                     BorderBrush="#26FFFFFF" BorderThickness="1">
                 <TextBlock x:Name="NameText" FontSize="11.5" Foreground="#F4EFE7"/>

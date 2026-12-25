@@ -9,6 +9,27 @@ namespace WinDock.Services;
 
 public sealed record MediaInfo(string Title, string Artist, string? AppId, bool Playing, ImageSource? Cover, bool CanPrevious, bool CanNext, Session Session);
 
+public sealed class CoverCache
+{
+    readonly Dictionary<string, Task<ImageSource?>> covers = [];
+
+    public async Task<ImageSource?> Get(string track, Func<Task<ImageSource?>> load)
+    {
+        if (!covers.TryGetValue(track, out var task))
+        {
+            if (covers.Count > 8) covers.Clear();
+            covers[track] = task = load();
+        }
+        try { return await task; }
+        finally
+        {
+            if ((!task.IsCompletedSuccessfully || task.Result is null) && covers.GetValueOrDefault(track) == task) covers.Remove(track);
+        }
+    }
+
+    public void Clear() => covers.Clear();
+}
+
 public sealed class MediaSessions
 {
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
@@ -49,12 +70,12 @@ public sealed class MediaSessions
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { return; }
         foreach (var gone in sessions.Where(s => !next.Contains(s)))
         {
-            gone.MediaPropertiesChanged -= OnSessionChanged;
+            gone.MediaPropertiesChanged -= OnPropertiesChanged;
             gone.PlaybackInfoChanged -= OnSessionChanged;
         }
         foreach (var added in next.Where(s => !sessions.Contains(s)))
         {
-            added.MediaPropertiesChanged += OnSessionChanged;
+            added.MediaPropertiesChanged += OnPropertiesChanged;
             added.PlaybackInfoChanged += OnSessionChanged;
         }
         sessions = next;
@@ -63,7 +84,13 @@ public sealed class MediaSessions
 
     void OnSessionChanged(Session sender, object args) => Later(() => _ = Refresh());
 
-    static readonly Dictionary<string, ImageSource?> Covers = [];
+    void OnPropertiesChanged(Session sender, object args) => Later(() =>
+    {
+        Covers.Clear();
+        _ = Refresh();
+    });
+
+    static readonly CoverCache Covers = new();
 
     async Task Refresh()
     {
@@ -89,12 +116,7 @@ public sealed class MediaSessions
             var title = props.Title?.Trim() ?? "";
             if (title.Length == 0) return null;
             var key = $"{s.SourceAppUserModelId}|{title}|{props.Artist}|{props.AlbumTitle}";
-            if (!Covers.TryGetValue(key, out var cover))
-            {
-                cover = props.Thumbnail is { } thumb ? await Cover(thumb) : null;
-                if (Covers.Count > 8) Covers.Clear();
-                if (cover is not null) Covers[key] = cover;
-            }
+            var cover = await Covers.Get(key, () => props.Thumbnail is { } thumb ? Cover(thumb) : Task.FromResult<ImageSource?>(null));
             return new MediaInfo(title, (props.Artist ?? props.AlbumArtist ?? "").Trim(), s.SourceAppUserModelId,
                 playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing, cover,
                 playback.Controls.IsPreviousEnabled, playback.Controls.IsNextEnabled, s);
@@ -141,6 +163,36 @@ public sealed class MediaSessions
         var at = (position - start).TotalSeconds;
         if (playing && updated.Year > 2000 && now > updated) at += (now - updated).TotalSeconds;
         return Math.Clamp(at / length, 0, 1);
+    }
+
+    public static TimeSpan? Position(MediaInfo? media)
+    {
+        if (media?.Session is not { } s) return null;
+        try
+        {
+            var t = s.GetTimelineProperties();
+            var at = t.Position - t.StartTime;
+            var now = DateTimeOffset.Now;
+            if (media.Playing && t.LastUpdatedTime.Year > 2000 && now > t.LastUpdatedTime) at += now - t.LastUpdatedTime;
+            return at;
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { return null; }
+    }
+
+    public static double Length(MediaInfo? media)
+    {
+        if (media?.Session is not { } s) return 0;
+        try
+        {
+            var t = s.GetTimelineProperties();
+            return Math.Max(0, (t.EndTime - t.StartTime).TotalSeconds);
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { return 0; }
+    }
+
+    public async Task Seek(MediaInfo? target, TimeSpan at)
+    {
+        if ((target ?? Current)?.Session is { } s) await Safe(s.TryChangePlaybackPositionAsync(at.Ticks).AsTask());
     }
 
     public async Task Toggle(MediaInfo? target = null)

@@ -89,9 +89,9 @@ public sealed class TaskbarService
         var deadline = DateTime.UtcNow.AddMilliseconds(500);
         while (DateTime.UtcNow < deadline)
         {
-            var shells = Process.GetProcessesByName("explorer");
+            var shells = Shells();
             foreach (var p in shells) p.Dispose();
-            if (shells.Length > 0) return;
+            if (shells.Count > 0) return;
             Thread.Sleep(25);
         }
         Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
@@ -123,9 +123,21 @@ public sealed class TaskbarService
             File.WriteAllBytes(Path.Combine(LinksDir, Path.GetFileName(name)), Convert.FromBase64String(b64));
     }
 
+    public static List<T> InSession<T>(IEnumerable<T> all, Func<T, int> session, int current) =>
+        [.. all.Where(item => session(item) == current)];
+
+    static List<Process> Shells()
+    {
+        using var self = Process.GetCurrentProcess();
+        var all = Process.GetProcessesByName("explorer");
+        var mine = InSession(all, p => p.SessionId, self.SessionId);
+        foreach (var other in all.Except(mine)) other.Dispose();
+        return mine;
+    }
+
     static void KillShell()
     {
-        foreach (var p in Process.GetProcessesByName("explorer"))
+        foreach (var p in Shells())
         {
             Kill(p);
             p.Dispose();

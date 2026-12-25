@@ -118,7 +118,8 @@ public static partial class Uninstaller
             var folder = Path.GetFileName(dir);
             if (folder.Length == 0 || folder.StartsWith('.') || Specific(dir) is null) break;
             if (apps.Any(a => a.Location is { } location && Under(location, dir))) break;
-            if (names.Any(n => Related(folder, n))) best = dir;
+            var key = Normalize(folder);
+            if (key.Length >= 3 && names.Any(n => Normalize(n.Name) == key)) best = dir;
         }
         return best;
     }
@@ -302,8 +303,11 @@ public static partial class Uninstaller
         var exe = text.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
         if (exe < 0)
         {
-            var space = text.IndexOf(' ');
-            return space < 0 ? (text, "") : (text[..space], text[(space + 1)..].Trim());
+            if (File.Exists(text)) return (text, "");
+            for (var space = text.LastIndexOf(' '); space > 0; space = text.LastIndexOf(' ', space - 1))
+                if (File.Exists(text[..space])) return (text[..space], text[(space + 1)..].Trim());
+            var first = text.IndexOf(' ');
+            return first < 0 ? (text, "") : (text[..first], text[(first + 1)..].Trim());
         }
         return (text[..(exe + 4)], text[(exe + 4)..].Trim());
     }

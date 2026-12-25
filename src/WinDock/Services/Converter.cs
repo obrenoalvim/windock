@@ -140,7 +140,7 @@ public static class Converter
     {
         var kind = KindByExtension(file);
         if (kind is MediaKind.Unknown or MediaKind.Document or MediaKind.Pdf || !File.Exists(file)) return new(File.Exists(file) ? kind : MediaKind.Unknown, 0);
-        if (Ffprobe() is not { } ffprobe) return new(kind, 0);
+        if (ReadAsSequence(file) || Ffprobe() is not { } ffprobe) return new(kind, 0);
         var info = new ProcessStartInfo(ffprobe)
         {
             UseShellExecute = false,
@@ -209,14 +209,45 @@ public static class Converter
         _ => RunFfmpeg(source, output, target, duration, progress, token)
     };
 
+    static bool ReadAsSequence(string file) =>
+        file.Contains('%') && ImageExtensions.Contains(Path.GetExtension(file).ToLowerInvariant());
+
+    public static async Task<string?> WithLiteralNames(string source, string output, Func<string, string, Task<string?>> convert)
+    {
+        if (!ReadAsSequence(source) && !ReadAsSequence(output)) return await convert(source, output);
+        var work = Directory.CreateTempSubdirectory("windock-convert-").FullName;
+        try
+        {
+            var input = source;
+            if (ReadAsSequence(source))
+            {
+                input = Path.Combine(work, "in" + Path.GetExtension(source));
+                File.Copy(source, input);
+                File.SetAttributes(input, FileAttributes.Normal);
+            }
+            var staged = ReadAsSequence(output) ? Path.Combine(work, "out" + Path.GetExtension(output)) : output;
+            var error = await convert(input, staged);
+            if (error is null && staged != output) File.Move(staged, output);
+            return error;
+        }
+        finally
+        {
+            try { Directory.Delete(work, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     static async Task<string?> RunFfmpeg(string source, string output, ConvertTarget target, double duration, IProgress<double> progress, CancellationToken token)
     {
         if (Ffmpeg() is not { } ffmpeg) return Loc.T("convertNoFfmpeg");
-        var args = new[] { "-hide_banner", "-nostdin", "-n", "-i", source }.Concat(target.Args).Concat(["-progress", "pipe:1", "-nostats", output]).ToList();
-        return await Execute(ffmpeg, args, output, token, line =>
+        return await WithLiteralNames(source, output, (from, to) =>
         {
-            if (duration <= 0 || !line.StartsWith("out_time_us=", StringComparison.Ordinal)) return;
-            if (long.TryParse(line["out_time_us=".Length..], out var micros)) progress.Report(Math.Clamp(micros / 1_000_000.0 / duration, 0, 0.99));
+            var args = new[] { "-hide_banner", "-nostdin", "-n", "-i", from }.Concat(target.Args).Concat(["-progress", "pipe:1", "-nostats", to]).ToList();
+            return Execute(ffmpeg, args, to, token, line =>
+            {
+                if (duration <= 0 || !line.StartsWith("out_time_us=", StringComparison.Ordinal)) return;
+                if (long.TryParse(line["out_time_us=".Length..], out var micros)) progress.Report(Math.Clamp(micros / 1_000_000.0 / duration, 0, 0.99));
+            });
         }) ?? Done(progress);
     }
 

@@ -7,7 +7,7 @@ namespace WinDock.Services;
 public static class ShellLinks
 {
     static readonly Guid AppUserModelFormat = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
-    const uint AppUserModelId = 5;
+    const uint AppUserModelId = 5, RelaunchCommand = 2, RelaunchIcon = 3, RelaunchName = 4;
     static readonly Guid LinkFormat = new("B9B4B3FC-2B51-4A42-B5D8-324146AFCF25");
     const uint LinkTargetParsingPath = 2;
 
@@ -132,6 +132,28 @@ public static class ShellLinks
         {
             var iid = PropertyStores.Iid;
             return SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) == 0 ? AppIdFrom(store) : null;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException) { return null; }
+    }
+
+    public sealed record Relaunch(string AppId, string Command, string? Icon, string? Name);
+
+    public static Relaunch? WindowRelaunch(IntPtr hwnd)
+    {
+        try
+        {
+            var iid = PropertyStores.Iid;
+            if (SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) != 0) return null;
+            try
+            {
+                var appId = PropertyStores.ReadString(store, AppUserModelFormat, AppUserModelId);
+                var command = PropertyStores.ReadString(store, AppUserModelFormat, RelaunchCommand);
+                if (appId is null || command is null) return null;
+                return new Relaunch(appId, command,
+                    PropertyStores.ReadString(store, AppUserModelFormat, RelaunchIcon),
+                    PropertyStores.ReadString(store, AppUserModelFormat, RelaunchName));
+            }
+            finally { Marshal.FinalReleaseComObject(store); }
         }
         catch (Exception e) when (e is COMException or InvalidCastException) { return null; }
     }

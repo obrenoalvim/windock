@@ -214,7 +214,7 @@ public sealed class Cs2Gsi
     }
 
     public void Expire(DateTime now) =>
-        Publish(now, Bomb is { } bomb && now > bomb.BlowAt + Grace ? null : Bomb);
+        Publish(now, Bomb is { } bomb && now <= bomb.BlowAt + Grace && seen is { } at && now - at < Silence ? Bomb : null);
 
     void Publish(DateTime now, Cs2Bomb? next)
     {
