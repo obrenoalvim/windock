@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using WinDock.Models;
+using WinDock.Services;
 using WinDock.ViewModels;
 
 namespace WinDock.Tests;
@@ -66,6 +67,309 @@ public class ThemeTests
         Assert.Null(failure);
         Assert.Equal(4, boxes);
         Assert.Equal(1, combos);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("speed kmh mph")]
+    public void Units_panel_opens_with_the_saved_pair(string? saved)
+    {
+        Exception? failure = null;
+        var selected = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var panel = new WinDock.Views.UnitsPanel(new UnitsWidget("units", new WidgetSpec { Kind = WidgetSpec.Units, Text = saved }), true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                selected = Descendants(body).OfType<ComboBox>().Count(c => c.SelectedIndex >= 0);
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(3, selected);
+    }
+
+    [Fact]
+    public void Calc_panel_opens_with_one_field_and_the_recent_expressions()
+    {
+        Exception? failure = null;
+        var fields = 0;
+        var rows = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var calc = new CalcWidget("calc", new WidgetSpec { Kind = WidgetSpec.Calc });
+                calc.Remember("2 + 2");
+                var panel = new WinDock.Views.CalcPanel(calc, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                fields = Descendants(body).OfType<TextBox>().Count();
+                rows = Descendants(body).OfType<TextBlock>().Count(t => t.Text == "2 + 2");
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(1, fields);
+        Assert.Equal(1, rows);
+    }
+
+    [Fact]
+    public void Password_panel_opens_with_a_ready_password_and_its_options()
+    {
+        Exception? failure = null;
+        var checks = 0;
+        var sliders = 0;
+        var shown = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var password = new PasswordWidget("pw", new WidgetSpec { Kind = WidgetSpec.Password });
+                var panel = new WinDock.Views.PasswordPanel(password, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                checks = Descendants(body).OfType<CheckBox>().Count();
+                sliders = Descendants(body).OfType<Slider>().Count();
+                shown = Descendants(body).OfType<TextBlock>().Count(t => t.TextWrapping == TextWrapping.Wrap && t.Text.Length == Passwords.DefaultLength);
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(4, checks);
+        Assert.Equal(1, sliders);
+        Assert.Equal(1, shown);
+    }
+
+    [Fact]
+    public void Qr_panel_opens_empty_with_its_hint_and_a_text_box()
+    {
+        Exception? failure = null;
+        var boxes = 0;
+        var hints = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var qr = new QrWidget("qr", new WidgetSpec { Kind = WidgetSpec.QrCode });
+                var panel = new WinDock.Views.QrPanel(qr, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                boxes = Descendants(body).OfType<TextBox>().Count();
+                hints = Descendants(body).OfType<TextBlock>().Count(t => t.Text == Loc.T("qrEmpty"));
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(1, boxes);
+        Assert.Equal(1, hints);
+    }
+
+    [Fact]
+    public void Disk_panel_lists_each_drive_once()
+    {
+        Exception? failure = null;
+        var rows = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var disk = new DiskWidget("disk", new WidgetSpec { Kind = WidgetSpec.Disk });
+                disk.Show([new Disk(@"Q:\", "Data", 50, 100), new Disk(@"R:\", "", 10, 20)]);
+                var panel = new WinDock.Views.DiskPanel(disk, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                rows = Descendants(body).OfType<TextBlock>().Count(t => t.Text is "Q:" or "R:");
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(2, rows);
+    }
+
+    [Fact]
+    public void Reminders_panel_opens_empty_with_its_message_and_two_boxes()
+    {
+        Exception? failure = null;
+        var boxes = 0;
+        var empty = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var reminders = new ReminderWidget("rem", new WidgetSpec { Kind = WidgetSpec.Reminders });
+                var panel = new WinDock.Views.ReminderPanel(reminders, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                boxes = Descendants(body).OfType<TextBox>().Count();
+                empty = Descendants(body).OfType<TextBlock>().Count(t => t.Text == Loc.T("reminderNone"));
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(2, boxes);
+        Assert.Equal(1, empty);
+    }
+
+    [Fact]
+    public void Habits_panel_opens_empty_with_its_message_and_name_box()
+    {
+        Exception? failure = null;
+        var boxes = 0;
+        var empty = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var habits = new HabitWidget("hab", new WidgetSpec { Kind = WidgetSpec.Habits });
+                var panel = new WinDock.Views.HabitPanel(habits, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                boxes = Descendants(body).OfType<TextBox>().Count();
+                empty = Descendants(body).OfType<TextBlock>().Count(t => t.Text == Loc.T("habitNone"));
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal(1, boxes);
+        Assert.Equal(1, empty);
+    }
+
+    [Fact]
+    public void Habits_panel_tells_the_narrator_each_day_and_which_habit_is_deleted()
+    {
+        Exception? failure = null;
+        List<string> names = [];
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var habits = new HabitWidget("hab", new WidgetSpec { Kind = WidgetSpec.Habits, Text = Habits.Format([new Habit("Água", [today])]) });
+                var panel = new WinDock.Views.HabitPanel(habits, true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                names = [.. Descendants(body).OfType<Button>().Select(b => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(b).GetName())];
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        var culture = Loc.Instance.Culture;
+        Assert.Contains($"{today.ToString("D", culture)}: {Loc.T("habitDone")}", names);
+        Assert.Contains($"{today.AddDays(-1).ToString("D", culture)}: {Loc.T("habitTodo")}", names);
+        Assert.Contains(Loc.F("habitDelete", "Água"), names);
+        Assert.Equal(8, names.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Clipboard_panel_opens_empty_and_with_items(bool withItems)
+    {
+        Exception? failure = null;
+        var texts = new List<string>();
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (app.Resources.MergedDictionaries.Count == 0)
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
+                var history = new ClipHistory();
+                if (withItems)
+                {
+                    history.Add("primeiro");
+                    history.Add("segundo");
+                }
+                var panel = new WinDock.Views.ClipboardPanel(new ClipboardWidget("clip", new WidgetSpec { Kind = WidgetSpec.Clipboard }, history), true);
+                var body = (FrameworkElement)panel.Content;
+                body.Measure(new Size(400, 600));
+                body.Arrange(new Rect(0, 0, 400, 600));
+                body.UpdateLayout();
+                texts = Descendants(body).OfType<TextBlock>().Select(t => t.Text).ToList();
+            }
+            catch (Exception e) { failure = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        if (withItems)
+        {
+            Assert.Contains("primeiro", texts);
+            Assert.Contains("segundo", texts);
+            Assert.DoesNotContain(Loc.T("clipEmpty"), texts);
+        }
+        else
+        {
+            Assert.Contains(Loc.T("clipEmpty"), texts);
+        }
     }
 
     [Fact]

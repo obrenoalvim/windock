@@ -79,6 +79,19 @@ public class ScheduleTests
         Assert.Equal(expected, normalized);
     }
 
+    [Theory]
+    [InlineData("2026-10-07 21:59", false)]
+    [InlineData("2026-10-07 22:00", true)]
+    [InlineData("2026-10-08 01:59", true)]
+    [InlineData("2026-10-08 02:00", false)]
+    [InlineData("2026-10-10 01:00", true)]
+    [InlineData("2026-10-12 01:00", false)]
+    public void Slot_crossing_midnight_belongs_to_the_day_it_started(string when, bool inside)
+    {
+        var slot = new Slot { Days = "Mon-Fri", Start = "22:00", End = "02:00" };
+        Assert.Equal(inside, slot.Contains(DateTime.Parse(when)));
+    }
+
     [Fact]
     public void Bundled_presets_deserialize()
     {

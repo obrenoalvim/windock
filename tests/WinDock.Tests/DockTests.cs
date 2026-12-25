@@ -6,6 +6,7 @@ using WinDock.Views;
 
 namespace WinDock.Tests;
 
+[Collection("Language")]
 public class DockTests
 {
     static readonly double[] Widths = [48, 48, 48, 48, 48];
@@ -113,6 +114,110 @@ public class DockTests
         Assert.Equal(PomodoroPhase.Idle, p.Phase);
         Assert.Equal(2, alerts.Count);
         Assert.Equal(1, p.Completed);
+    }
+
+    [Fact]
+    public void Auto_pomodoro_after_a_long_sleep_announces_once_and_does_not_replay_missed_phases()
+    {
+        var alerts = new List<string>();
+        var p = new PomodoroWidget("p", new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25, Options = new() { ["auto"] = 1 } });
+        p.Alert += alerts.Add;
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0);
+
+        p.Click(t0);
+        var wake = t0.AddHours(3);
+        p.Tick(wake);
+        p.Tick(wake);
+
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.Single(alerts);
+    }
+
+    static PomodoroWidget SmartPomodoro(Func<TimeSpan> slept) =>
+        new("p", new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25, Mode = WidgetSpec.PomodoroSmart }) { Idle = () => TimeSpan.Zero, Slept = slept };
+
+    [Fact]
+    public void Smart_pomodoro_that_slept_through_the_end_of_focus_starts_a_plain_break()
+    {
+        var alerts = new List<string>();
+        var slept = TimeSpan.Zero;
+        var p = SmartPomodoro(() => slept);
+        p.Alert += alerts.Add;
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0);
+        p.Click(t0);
+
+        slept = TimeSpan.FromHours(3);
+        p.Tick(t0.AddHours(3));
+
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.Equal("05:00", p.Text);
+        Assert.Single(alerts);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Smart_pomodoro_does_not_count_sleep_as_extra_work(bool click)
+    {
+        var slept = TimeSpan.Zero;
+        var p = SmartPomodoro(() => slept);
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0);
+        p.Click(t0);
+        p.Tick(t0.AddMinutes(25));
+        p.Tick(t0.AddMinutes(33));
+
+        slept = TimeSpan.FromHours(2);
+        var wake = t0.AddMinutes(33).AddHours(2);
+        if (click) p.Click(wake);
+        else p.Tick(wake);
+
+        Assert.Equal(PomodoroPhase.Break, p.Phase);
+        Assert.True(p.Running);
+        Assert.Equal("07:00", p.Text);
+    }
+
+    [Fact]
+    public void Pomodoro_measures_real_time_whatever_the_clock_offset()
+    {
+        var p = new PomodoroWidget("p", new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25 });
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0, DateTimeKind.Local);
+        p.Click(t0);
+        p.Tick(t0.ToUniversalTime().AddMinutes(10));
+        Assert.Equal("15:00", p.Text);
+    }
+
+    [Fact]
+    public void Pomodoro_is_one_and_the_same_on_every_screen()
+    {
+        var alerts = new List<string>();
+        var spec = new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25 };
+        var first = new PomodoroWidget("p", spec);
+        var second = new PomodoroWidget("p", spec);
+        first.Alert += alerts.Add;
+        second.Alert += alerts.Add;
+        var t0 = new DateTime(2026, 10, 12, 9, 0, 0);
+
+        first.Click(t0);
+        second.Tick(t0.AddMinutes(10));
+        Assert.Equal("15:00", second.Text);
+        first.Tick(t0.AddMinutes(25));
+        second.Tick(t0.AddMinutes(25));
+        Assert.Equal(PomodoroPhase.Break, second.Phase);
+        Assert.Single(alerts);
+
+        var edited = new WidgetSpec { Kind = WidgetSpec.Pomodoro, Minutes = 25 };
+        first.Apply(edited);
+        second.Apply(edited);
+        second.Reset();
+        Assert.Equal(PomodoroPhase.Idle, first.Phase);
+    }
+
+    [Fact]
+    public void A_clock_that_went_back_wakes_widgets_still_waiting_for_the_old_time()
+    {
+        var last = new DateTime(2026, 11, 1, 1, 59, 0);
+        Assert.True(DockViewModel.Overdue(last.AddHours(-1), last.AddSeconds(1), last));
+        Assert.False(DockViewModel.Overdue(last, last.AddSeconds(1), last));
     }
 
     [Fact]
@@ -347,6 +452,38 @@ public class DockTests
     }
 
     [Fact]
+    public void Pin_reorder_index_handles_edges_no_op_and_invalid_slots()
+    {
+        Assert.Equal(2, PresetViewModel.MovedIndex(0, 2, 3));
+        Assert.Equal(0, PresetViewModel.MovedIndex(2, 0, 3));
+        Assert.Equal(2, PresetViewModel.MovedIndex(0, 3, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(2, 3, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(1, 1, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(-1, 0, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(3, 0, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(0, -1, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(0, 4, 3));
+        Assert.Equal(-1, PresetViewModel.MovedIndex(0, 0, 0));
+    }
+
+    [Fact]
+    public void Dropped_pin_moves_in_the_model_and_saves_once_per_real_move()
+    {
+        PinItem a = new() { Name = "A" }, b = new() { Name = "B" }, c = new() { Name = "C" };
+        var saves = 0;
+        var env = new PresetViewModel(new Preset { Items = [a, b, c] }, 1, _ => saves++);
+        string Order() => string.Concat(env.Model.Items.Select(i => i.Name));
+
+        env.DropPin(env.Pins[0], 2);
+        Assert.Equal("BCA", Order());
+        Assert.Equal(env.Model.Items, env.Pins.Select(p => p.Model));
+        env.DropPin(env.Pins[2], 3);
+        env.DropPin(env.Pins[1], 1);
+        Assert.Equal("BCA", Order());
+        Assert.Equal(1, saves);
+    }
+
+    [Fact]
     public void Widget_size_picked_on_the_card_reaches_the_spec_and_the_dock()
     {
         var saves = 0;
@@ -435,6 +572,43 @@ public class DockTests
             Assert.Equal(t.Id, Settings.Parse($$"""{ "dock": { "theme": "{{t.Id}}" } }""").Dock.Theme);
         }
         Assert.Same(DockTheme.All[0], DockTheme.Find("plaid"));
+    }
+
+    [Fact]
+    public void New_dock_themes_keep_the_ink_readable_on_the_bar()
+    {
+        foreach (var id in new[] { "forest", "mocha", "cherry", "mint" })
+        {
+            var t = DockTheme.Find(id);
+            Assert.Equal(id, t.Id);
+            Assert.True(WidgetLooks.Contrast(WidgetLooks.Hex(t.Ink), WidgetLooks.Hex(t.BarTop)) >= 7, id);
+            Assert.True(WidgetLooks.Contrast(WidgetLooks.Hex(t.Ink), WidgetLooks.Hex(t.BarBottom)) >= 7, id);
+        }
+    }
+
+    [Fact]
+    public void Lavender_and_high_contrast_ink_reads_on_the_bar_over_white_and_over_black()
+    {
+        var white = WidgetLooks.Hex("#FFFFFFFF");
+        var black = WidgetLooks.Hex("#FF000000");
+        foreach (var (id, minimum) in new[] { ("lavender", 4.5), ("highcontrast", 7.0) })
+        {
+            var t = DockTheme.Find(id);
+            Assert.Equal(id, t.Id);
+            foreach (var bar in new[] { t.BarTop, t.BarBottom })
+            foreach (var backdrop in new[] { white, black })
+            {
+                var real = WidgetLooks.Over(WidgetLooks.Hex(bar), backdrop);
+                Assert.True(WidgetLooks.Contrast(WidgetLooks.Hex(t.Ink), real) >= minimum, $"{id} ink {bar}");
+            }
+        }
+        var high = DockTheme.Find("highcontrast");
+        foreach (var backdrop in new[] { white, black })
+        {
+            var real = WidgetLooks.Over(WidgetLooks.Hex(high.BarTop), backdrop);
+            Assert.True(WidgetLooks.Contrast(WidgetLooks.Hex(high.Stroke!), real) >= 3, "stroke");
+            Assert.True(WidgetLooks.Contrast(WidgetLooks.Hex(high.Indicator!), real) >= 3, "indicator");
+        }
     }
 
     [Fact]
@@ -550,5 +724,35 @@ public class DockTests
         Assert.Equal("\uEBA0", SystemTile.BatteryGlyphFor(0, false));
         Assert.Equal("\uEBAA", SystemTile.BatteryGlyphFor(100, false));
         Assert.Equal("\uEBB0", SystemTile.BatteryGlyphFor(52, true));
+    }
+
+    [Fact]
+    public void Stopped_app_is_spoken_by_its_name_alone()
+    {
+        var tile = new AppTile("k", "App", null, null, AppMatch.Empty());
+        Assert.Equal("App", tile.Spoken);
+    }
+
+    [Fact]
+    public void Running_app_with_notifications_is_spoken_with_state_and_count()
+    {
+        var tile = new AppTile("k", "App", null, null, AppMatch.Empty());
+        tile.Windows = [new AppWindow(1, "x", null, null, false)];
+        tile.Badge = 3;
+        Assert.Equal($"App, {Loc.T("spokenOpen")}, {Loc.F("spokenBadge", 3)}", tile.Spoken);
+    }
+
+    [Fact]
+    public void A_separator_never_exposes_its_type_name()
+    {
+        Assert.Equal("", new SeparatorTile("s").ToString());
+        Assert.Equal("App", new AppTile("k", "App", null, null, AppMatch.Empty()).ToString());
+    }
+
+    [Fact]
+    public void Start_and_hint_tiles_are_spoken_by_their_tip()
+    {
+        Assert.Equal(Loc.T("start"), new StartTile().Spoken);
+        Assert.Equal(Loc.T("hintTip"), new HintTile().Spoken);
     }
 }
