@@ -881,13 +881,27 @@ public sealed partial class ProgressWidget(string key, WidgetSpec spec) : Widget
     }
 }
 
-public sealed partial class ActivityWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+public sealed partial class ActivityWidget(string key, WidgetSpec spec, SharedReading<MachineLoad>? source = null) : WidgetTile(key, spec)
 {
     protected override CompactFace Compact() => new(CpuText, $"RAM {RamText}", Ring: Cpu, Tip: $"CPU {CpuText} · RAM {RamText} · GPU {GpuText}");
 
-    readonly SystemStats stats = new();
-    readonly GpuMeter gpu = new();
+    static readonly SharedReading<MachineLoad> Machine = ReadMachine();
+    readonly SharedReading<MachineLoad> source = source ?? Machine;
+    bool holding;
     DateTime last;
+
+    static SharedReading<MachineLoad> ReadMachine()
+    {
+        var stats = new SystemStats();
+        var gpu = new GpuMeter();
+        return new(_ => new(stats.Cpu(), SystemStats.Ram(), gpu.Sample()), gpu.Dispose);
+    }
+
+    public override void Dispose()
+    {
+        if (holding) source.Release();
+        holding = false;
+    }
 
     public override DateTime Due(DateTime now) => now.AddSeconds(1);
 
@@ -900,12 +914,16 @@ public sealed partial class ActivityWidget(string key, WidgetSpec spec) : Widget
     {
         if (now - last < Second) return;
         last = now;
-        var c = stats.Cpu();
-        var r = SystemStats.Ram();
+        if (!holding)
+        {
+            holding = true;
+            source.Hold();
+        }
+        var (c, r, gpu) = source.Read(now);
         Cpu = c / 100;
         CpuText = $"{c:0}%";
         RamText = $"{r:0}%";
-        GpuText = gpu.Sample() is { } g ? $"{g:0}%" : "—";
+        GpuText = gpu is { } g ? $"{g:0}%" : "—";
     }
 }
 public sealed partial class BatteryWidget : WidgetTile
@@ -1434,11 +1452,30 @@ public sealed partial class WeatherWidget : WidgetTile
 {
     protected override CompactFace Compact() => new(Temp, Symbol: Glyph, Tip: Tip, Dim: Stale);
 
-    public WeatherWidget(string key, WidgetSpec spec) : base(key, spec) => Service.Updated += Poke;
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WidgetSpec, Weather> Services = new();
+    Weather? heard;
+
+    public WeatherWidget(string key, WidgetSpec spec) : base(key, spec) => Listen();
+
+    void Listen()
+    {
+        if (heard == Service) return;
+        if (heard is not null) heard.Updated -= Poke;
+        heard = Service;
+        heard.Updated += Poke;
+    }
+
+    protected override void OnApply() => Listen();
+
+    public override void Dispose()
+    {
+        if (heard is not null) heard.Updated -= Poke;
+        heard = null;
+    }
 
     public override DateTime Due(DateTime now) => Service.Due;
 
-    public Weather Service { get; } = new();
+    public Weather Service => Services.GetValue(Spec, _ => new());
     public override bool HasPanel => true;
 
     [ObservableProperty] string temp = "—";
@@ -1531,11 +1568,12 @@ public sealed partial class MicWidget : WidgetTile
     }
 }
 
-public sealed partial class NetworkWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+public sealed partial class NetworkWidget(string key, WidgetSpec spec, SharedReading<(double Down, double Up)>? source = null) : WidgetTile(key, spec)
 {
     protected override CompactFace Compact() => new(Down, $"\u2191 {Up}", Tip: $"\u2193 {Down} \u00B7 \u2191 {Up}");
 
-    readonly NetworkMeter meter = new();
+    static readonly SharedReading<(double Down, double Up)> Machine = new(new NetworkMeter().Sample);
+    readonly SharedReading<(double Down, double Up)> source = source ?? Machine;
     DateTime last;
 
     public override DateTime Due(DateTime now) => now.AddSeconds(1);
@@ -1547,7 +1585,7 @@ public sealed partial class NetworkWidget(string key, WidgetSpec spec) : WidgetT
     {
         if (now - last < Second) return;
         last = now;
-        var (d, u) = meter.Sample(now);
+        var (d, u) = source.Read(now);
         Down = NetworkMeter.Rate(d);
         Up = NetworkMeter.Rate(u);
     }
@@ -2909,11 +2947,30 @@ public sealed partial class CalendarWidget(string key, WidgetSpec spec) : Widget
 
 public sealed partial class CurrencyWidget : WidgetTile
 {
-    public CurrencyWidget(string key, WidgetSpec spec) : base(key, spec) => Service.Updated += Poke;
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WidgetSpec, Currency> Services = new();
+    Currency? heard;
+
+    public CurrencyWidget(string key, WidgetSpec spec) : base(key, spec) => Listen();
+
+    void Listen()
+    {
+        if (heard == Service) return;
+        if (heard is not null) heard.Updated -= Poke;
+        heard = Service;
+        heard.Updated += Poke;
+    }
+
+    protected override void OnApply() => Listen();
+
+    public override void Dispose()
+    {
+        if (heard is not null) heard.Updated -= Poke;
+        heard = null;
+    }
 
     protected override CompactFace Compact() => new(Value, Pair, Tip: Tip, Dim: Stale);
 
-    public Currency Service { get; } = new();
+    public Currency Service => Services.GetValue(Spec, _ => new());
 
     [ObservableProperty] string value = "...";
     [ObservableProperty] string pair = "";
