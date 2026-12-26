@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using WinDock.Services;
@@ -20,6 +21,7 @@ public sealed class NotePanel : Flyout
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         Field(box);
+        AutomationProperties.SetName(box, Loc.T("widget_note"));
         box.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))

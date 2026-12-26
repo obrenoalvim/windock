@@ -25,15 +25,12 @@ public sealed class StackWindow : Flyout
     UIElement Build()
     {
         var header = new DockPanel { Margin = new Thickness(2, 0, 0, 12), LastChildFill = true };
-        var open = Text(Loc.T("openInExplorer"), 11, muted: true);
-        open.Cursor = Cursors.Hand;
-        open.MouseEnter += (_, _) => open.Foreground = Ink;
-        open.MouseLeave += (_, _) => open.Foreground = Muted;
-        open.MouseLeftButtonUp += (_, _) =>
-        {
-            Launcher.OpenFile(path);
-            SafeClose();
-        };
+        var link = Text(Loc.T("openInExplorer"), 11, muted: true);
+        var open = Bare(link, Loc.T("openInExplorer"), OpenFolder);
+        open.MouseEnter += (_, _) => link.Foreground = Ink;
+        open.MouseLeave += (_, _) => link.Foreground = Muted;
+        open.GotKeyboardFocus += (_, _) => link.Foreground = Ink;
+        open.LostKeyboardFocus += (_, _) => link.Foreground = Muted;
         DockPanel.SetDock(open, Dock.Right);
         header.Children.Add(open);
         var title = Text(System.IO.Path.GetFileName(path.TrimEnd('\\')) is { Length: > 0 } name ? name : path, 13, font: Display);
@@ -53,6 +50,12 @@ public sealed class StackWindow : Flyout
         return new StackPanel { Children = { header, grid } };
     }
 
+    void OpenFolder()
+    {
+        Launcher.OpenFile(path);
+        SafeClose();
+    }
+
     UIElement Tile(FolderEntry entry)
     {
         var icon = new Image { Source = ShellIcons.Thumbnail(entry.Path, 96) ?? ShellIcons.ForPath(entry.Path, 96), Width = 52, Height = 52 };
@@ -69,37 +72,38 @@ public sealed class StackWindow : Flyout
             Padding = new Thickness(4, 8, 4, 6),
             CornerRadius = new CornerRadius(10),
             Background = Brushes.Transparent,
-            Cursor = Cursors.Hand,
             ToolTip = entry.Name,
             Child = new StackPanel { Children = { icon, name } }
         };
-        cell.MouseEnter += (_, _) => cell.Background = Hover;
-        cell.MouseLeave += (_, _) =>
+        void Open()
+        {
+            Launcher.OpenFile(entry.Path);
+            SafeClose();
+        }
+        var tile = Bare(cell, Loc.F("openOf", entry.Name), Open);
+        tile.MouseEnter += (_, _) => cell.Background = Hover;
+        tile.MouseLeave += (_, _) =>
         {
             cell.Background = Brushes.Transparent;
             pressed = null;
         };
-        cell.MouseLeftButtonDown += (_, e) => pressed = e.GetPosition(this);
-        cell.MouseMove += (_, e) =>
+        tile.GotKeyboardFocus += (_, _) => cell.Background = Hover;
+        tile.LostKeyboardFocus += (_, _) => cell.Background = Brushes.Transparent;
+        tile.PreviewMouseLeftButtonDown += (_, e) => pressed = e.GetPosition(this);
+        tile.PreviewMouseLeftButtonUp += (_, _) => pressed = null;
+        tile.MouseMove += (_, e) =>
         {
             if (pressed is not { } start || e.LeftButton != MouseButtonState.Pressed) return;
             var now = e.GetPosition(this);
             if (Math.Abs(now.X - start.X) < 6 && Math.Abs(now.Y - start.Y) < 6) return;
             pressed = null;
-            DragDrop.DoDragDrop(cell, new DataObject(DataFormats.FileDrop, new[] { entry.Path }), DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            DragDrop.DoDragDrop(tile, new DataObject(DataFormats.FileDrop, new[] { entry.Path }), DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
         };
-        cell.MouseLeftButtonUp += (_, _) =>
-        {
-            if (pressed is null) return;
-            pressed = null;
-            Launcher.OpenFile(entry.Path);
-            SafeClose();
-        };
-        cell.MouseRightButtonUp += (_, _) =>
+        tile.MouseRightButtonUp += (_, _) =>
         {
             Launcher.Reveal(entry.Path);
             SafeClose();
         };
-        return cell;
+        return tile;
     }
 }

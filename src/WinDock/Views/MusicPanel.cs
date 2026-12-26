@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -172,13 +174,16 @@ public sealed class MusicPanel : Flyout
             row.TextWrapping = TextWrapping.Wrap;
             row.TextTrimming = TextTrimming.None;
             row.Margin = new Thickness(0, 3, 0, 3);
+            rows.Add(row);
             if (line.Seconds is { } at)
             {
-                row.Cursor = Cursors.Hand;
-                row.MouseLeftButtonUp += (_, _) => _ = media.Seek(null, TimeSpan.FromSeconds(at));
+                void Seek() => _ = media.Seek(null, TimeSpan.FromSeconds(at));
+                var jump = Bare(row, Loc.F("lyricsSeek", line.Text), Seek);
+                jump.GotKeyboardFocus += (_, _) => row.Background = Hover;
+                jump.LostKeyboardFocus += (_, _) => row.Background = Brushes.Transparent;
+                lines.Children.Add(jump);
             }
-            rows.Add(row);
-            lines.Children.Add(row);
+            else lines.Children.Add(row);
         }
     }
 
@@ -188,7 +193,7 @@ public sealed class MusicPanel : Flyout
         if (media.Current is null) return box;
         if (music.LyricsOn)
         {
-            box.Children.Add(Action(Loc.T("lyricsHide"), () =>
+            box.Children.Add(Choice(Loc.T("lyricsHide"), () =>
             {
                 music.SetLyrics(false);
                 Render();
@@ -202,7 +207,7 @@ public sealed class MusicPanel : Flyout
         }
         else
         {
-            box.Children.Add(Action(Loc.T("lyricsButton"), () =>
+            box.Children.Add(Choice(Loc.T("lyricsButton"), () =>
             {
                 if (music.LyricsAllowed) music.SetLyrics(true);
                 else asking = true;
@@ -217,7 +222,7 @@ public sealed class MusicPanel : Flyout
         var panel = new StackPanel();
         panel.Children.Add(Note(Loc.T("lyricsConsent")));
         var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        var show = Action(Loc.T("lyricsShow"), () =>
+        var show = Choice(Loc.T("lyricsShow"), () =>
         {
             music.AllowLyrics();
             music.SetLyrics(true);
@@ -226,7 +231,7 @@ public sealed class MusicPanel : Flyout
         });
         show.Margin = new Thickness(0, 0, 6, 0);
         choices.Children.Add(show);
-        choices.Children.Add(Action(Loc.T("lyricsCancel"), () =>
+        choices.Children.Add(Choice(Loc.T("lyricsCancel"), () =>
         {
             asking = false;
             Render();
@@ -235,12 +240,27 @@ public sealed class MusicPanel : Flyout
         return panel;
     }
 
+    Button Choice(string label, Action click)
+    {
+        var face = Action(label, click);
+        var button = Bare(face, label, click);
+        button.GotKeyboardFocus += (_, _) => face.BorderBrush = Ink;
+        button.LostKeyboardFocus += (_, _) => face.BorderBrush = Track;
+        return button;
+    }
+
     TextBlock Note(string text)
     {
         var note = Text(text, 11, muted: true);
         note.TextWrapping = TextWrapping.Wrap;
         note.TextTrimming = TextTrimming.None;
         note.Margin = new Thickness(0, 4, 0, 4);
+        AutomationProperties.SetLiveSetting(note, AutomationLiveSetting.Polite);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (note.Parent is null || (note.Parent == lines && !music.LyricsOn)) return;
+            UIElementAutomationPeer.CreatePeerForElement(note)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
         return note;
     }
 
@@ -301,9 +321,9 @@ public sealed class MusicPanel : Flyout
         card.Children.Add(top);
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 2) };
-        controls.Children.Add(Round("\uE892", () => _ = media.Previous(now), now.CanPrevious, 38, lit));
-        controls.Children.Add(Round(now.Playing ? "\uE769" : "\uE768", () => _ = media.Toggle(now), true, 48, lit));
-        controls.Children.Add(Round("\uE893", () => _ = media.Next(now), now.CanNext, 38, lit));
+        controls.Children.Add(Round("\uE892", () => _ = media.Previous(now), now.CanPrevious, 38, lit, Loc.F("musicPreviousOf", now.Title)));
+        controls.Children.Add(Round(now.Playing ? "\uE769" : "\uE768", () => _ = media.Toggle(now), true, 48, lit, Loc.F(now.Playing ? "musicPauseOf" : "musicPlayOf", now.Title)));
+        controls.Children.Add(Round("\uE893", () => _ = media.Next(now), now.CanNext, 38, lit, Loc.F("musicNextOf", now.Title)));
         card.Children.Add(controls);
         return card;
     }
@@ -320,34 +340,34 @@ public sealed class MusicPanel : Flyout
         return text;
     }
 
-    Border Round(string glyph, Action click, bool enabled, double size, bool lit)
+    Button Round(string glyph, Action click, bool enabled, double size, bool lit, string name)
     {
         var icon = Glyph(glyph, size * 0.36);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         var (rest, hover) = lit ? (CoverHover, CoverTrack) : (Hover, Track);
         if (lit) icon.Foreground = CoverInk;
-        var button = new Border
+        var face = new Border
         {
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(size / 2),
             Margin = new Thickness(8, 0, 8, 0),
             Background = rest,
-            Cursor = enabled ? Cursors.Hand : Cursors.Arrow,
             Opacity = enabled ? 1 : 0.35,
             VerticalAlignment = VerticalAlignment.Center,
             Child = icon
         };
-        if (enabled)
+        var button = Bare(face, name, click);
+        button.IsEnabled = enabled;
+        button.Cursor = enabled ? Cursors.Hand : Cursors.Arrow;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        button.MouseEnter += (_, _) =>
         {
-            button.MouseEnter += (_, _) => button.Background = hover;
-            button.MouseLeave += (_, _) => button.Background = rest;
-            button.MouseLeftButtonUp += (_, e) =>
-            {
-                e.Handled = true;
-                click();
-            };
-        }
+            if (enabled) face.Background = hover;
+        };
+        button.MouseLeave += (_, _) => face.Background = rest;
+        button.GotKeyboardFocus += (_, _) => face.Background = hover;
+        button.LostKeyboardFocus += (_, _) => face.Background = rest;
         return button;
     }
 

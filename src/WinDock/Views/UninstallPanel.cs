@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -19,11 +21,14 @@ public sealed class UninstallPanel : Flyout
     readonly StackPanel body = new() { Width = PanelWidth };
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
     TextBlock? elapsed;
+    TextBlock? news;
+    UninstallJob? announced;
 
     public UninstallPanel(UninstallWidget widget, bool dark) : base(dark)
     {
         this.widget = widget;
         SetBody(body);
+        announced = widget.History.FirstOrDefault();
         Render();
         widget.Changed += OnChanged;
         clock.Tick += (_, _) =>
@@ -44,6 +49,7 @@ public sealed class UninstallPanel : Flyout
     {
         body.Children.Clear();
         elapsed = null;
+        news = null;
         body.Children.Add(Header());
         if (widget.Current is { } current) body.Children.Add(CurrentCard(current));
         else if (widget.Searching) body.Children.Add(Note(Loc.T("uninstallSearching")));
@@ -63,6 +69,8 @@ public sealed class UninstallPanel : Flyout
         }
 
         body.Children.Add(Footer());
+        announced = widget.History.FirstOrDefault();
+        if (news is not null) UIElementAutomationPeer.CreatePeerForElement(news)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     DockPanel Header()
@@ -102,7 +110,8 @@ public sealed class UninstallPanel : Flyout
         };
         if (widget.CanSkip)
         {
-            var skip = Action(Loc.T("uninstallSkip"), widget.Skip, "");
+            var face = Action(Loc.T("uninstallSkip"), widget.Skip, "");
+            var skip = Bare(face, $"{Loc.T("uninstallSkip")}: {job.Name}", widget.Skip);
             skip.Margin = new Thickness(0, 10, 0, 0);
             skip.HorizontalAlignment = HorizontalAlignment.Left;
             ((StackPanel)card.Child).Children.Add(skip);
@@ -152,17 +161,14 @@ public sealed class UninstallPanel : Flyout
     {
         var remove = Glyph("", 10);
         remove.Opacity = 0;
-        remove.Cursor = Cursors.Hand;
         remove.ToolTip = Loc.T("uninstallRemoveQueued");
-        remove.MouseLeftButtonUp += (_, e) =>
-        {
-            e.Handled = true;
-            widget.Cancel(job);
-        };
+        var button = Bare(remove, $"{Loc.T("uninstallRemoveQueued")}: {job.Name}", () => widget.Cancel(job));
+        button.GotKeyboardFocus += (_, _) => remove.Opacity = 1;
+        button.LostKeyboardFocus += (_, _) => remove.Opacity = 0;
         var detail = job.IsTrash ? Loc.T("uninstallKindTrash")
             : job.Leftovers.Count > 0 ? $"{Loc.T("uninstallKindApp")} · {Loc.F("uninstallLeftoverCount", job.Leftovers.Count)}"
             : Loc.T("uninstallKindApp");
-        var row = Row(job.IsTrash ? "" : "", Muted, job.Name, detail, remove);
+        var row = Row(job.IsTrash ? "" : "", Muted, job.Name, detail, button);
         row.MouseEnter += (_, _) => remove.Opacity = 1;
         row.MouseLeave += (_, _) => remove.Opacity = 0;
         return row;
@@ -183,18 +189,26 @@ public sealed class UninstallPanel : Flyout
             _ => job.Error ?? Loc.T("uninstallNotRemoved")
         };
         var time = Text(job.Finished?.ToString("HH:mm") ?? "", 10, muted: true);
-        var row = Row(glyph, color, job.Name, detail, time);
+        var row = Row(glyph, color, job.Name, detail, time,
+            job != announced && job == widget.History[0] ? UninstallWidget.Message(job) : null);
         row.ToolTip = UninstallWidget.Message(job);
         return row;
     }
 
-    Border Row(string glyph, Brush color, string name, string detail, UIElement right)
+    Border Row(string glyph, Brush color, string name, string detail, UIElement right, string? said = null)
     {
         var icon = Glyph(glyph, 12);
         icon.Foreground = color;
         icon.Width = 18;
         icon.Margin = new Thickness(0, 0, 8, 0);
-        var texts = new StackPanel { Children = { Text(name, 11.5), Text(detail, 9.5, muted: true) } };
+        var title = Text(name, 11.5);
+        if (said is not null)
+        {
+            AutomationProperties.SetName(title, said);
+            AutomationProperties.SetLiveSetting(title, AutomationLiveSetting.Polite);
+            news = title;
+        }
+        var texts = new StackPanel { Children = { title, Text(detail, 9.5, muted: true) } };
         var line = new DockPanel();
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(right, Dock.Right);
@@ -217,17 +231,18 @@ public sealed class UninstallPanel : Flyout
         var footer = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
         footer.Children.Add(Button(Loc.T("uninstallApps"), "", () => Launcher.OpenFile("ms-settings:appsfeatures")));
         footer.Children.Add(Button(Loc.T("uninstallOpenBin"), UninstallWidget.TrashGlyph, () => Launcher.OpenFile("shell:RecycleBinFolder")));
-        if (widget.History.Count > 0) footer.Children.Add(Button(Loc.T("uninstallClear"), "", widget.ClearHistory, close: false));
+        if (widget.History.Count > 0) footer.Children.Add(Button(Loc.T("uninstallClear"), "", widget.ClearHistory, close: false, name: $"{Loc.T("uninstallClear")}: {Loc.T("uninstallRecent")}"));
         return footer;
     }
 
-    Border Button(string label, string glyph, Action click, bool close = true)
+    FrameworkElement Button(string label, string glyph, Action click, bool close = true, string? name = null)
     {
-        var button = Action(label, () =>
+        void Run()
         {
             click();
             if (close) SafeClose();
-        }, glyph);
+        }
+        var button = Bare(Action(label, Run, glyph), name ?? label, Run);
         button.Margin = new Thickness(0, 0, 6, 6);
         return button;
     }

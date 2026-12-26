@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -17,11 +19,15 @@ public sealed class CleanupPanel : Flyout
     readonly CleanupWidget widget;
     readonly StackPanel body = new() { Width = PanelWidth };
     bool confirming;
+    readonly Dictionary<string, UIElement> keys = [];
+    string? held;
+    CleanupResult? announced;
 
     public CleanupPanel(CleanupWidget widget, bool dark) : base(dark)
     {
         this.widget = widget;
         SetBody(body);
+        announced = widget.Last;
         Render();
         widget.Changed += OnChanged;
         Closed += (_, _) => widget.Changed -= OnChanged;
@@ -32,23 +38,32 @@ public sealed class CleanupPanel : Flyout
 
     void Render()
     {
+        held = keys.FirstOrDefault(k => k.Value.IsKeyboardFocused).Key ?? held;
+        keys.Clear();
         body.Children.Clear();
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         if (!widget.Busy)
         {
             var rescan = Glyph("", 12);
-            rescan.Cursor = Cursors.Hand;
             rescan.ToolTip = Loc.T("cleanupRescan");
-            rescan.MouseLeftButtonUp += (_, _) => _ = widget.Scan(force: true);
-            DockPanel.SetDock(rescan, Dock.Right);
-            header.Children.Add(rescan);
+            var scan = Bare(rescan, Loc.T("cleanupRescan"), () => _ = widget.Scan(force: true));
+            DockPanel.SetDock(scan, Dock.Right);
+            header.Children.Add(scan);
+            keys["rescan"] = scan;
         }
         var icon = Glyph(CleanupWidget.BroomGlyph, 14);
         icon.Margin = new Thickness(0, 0, 8, 0);
         header.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, Text(Loc.T("widget_cleanup"), 14, font: Display) } });
         body.Children.Add(header);
 
-        if (widget.Last is { } last && !widget.Busy) body.Children.Add(Note(CleanupWidget.Summary(last), Accent));
+        if (widget.Last is { } last && !widget.Busy)
+        {
+            var result = Note(CleanupWidget.Summary(last), Accent);
+            AutomationProperties.SetLiveSetting(result, AutomationLiveSetting.Polite);
+            body.Children.Add(result);
+            if (!ReferenceEquals(last, announced)) UIElementAutomationPeer.CreatePeerForElement(result)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            announced = last;
+        }
         if (widget.Busy)
         {
             body.Children.Add(Note(Loc.T(widget.Scanning ? "cleanupScanning" : "cleanupCleaning"), null));
@@ -64,7 +79,8 @@ public sealed class CleanupPanel : Flyout
         var any = widget.Categories.Any(c => widget.Selected.Contains(c.Id) && !c.IsEmpty);
         if (any)
         {
-            var clean = Action(confirming ? Loc.T("cleanupConfirm") : Loc.F("cleanupRun", Cleanup.Bytes(size)), () =>
+            var label = confirming ? Loc.T("cleanupConfirm") : Loc.F("cleanupRun", Cleanup.Bytes(size));
+            void Run()
             {
                 if (!confirming)
                 {
@@ -74,19 +90,28 @@ public sealed class CleanupPanel : Flyout
                 }
                 confirming = false;
                 _ = widget.Clean();
-            }, CleanupWidget.BroomGlyph);
-            if (confirming) clean.BorderBrush = Danger;
+            }
+            var face = Action(label, Run, CleanupWidget.BroomGlyph);
+            if (confirming) face.BorderBrush = Danger;
+            var clean = Bare(face, label, Run);
             clean.Margin = new Thickness(0, 0, 6, 6);
             footer.Children.Add(clean);
+            keys["clean"] = clean;
         }
-        var windows = Action(Loc.T("cleanupWindows"), () =>
+        void Open()
         {
             Launcher.OpenFile("ms-settings:storagerecommendations");
             SafeClose();
-        }, "");
+        }
+        var storage = Action(Loc.T("cleanupWindows"), Open, "");
+        var windows = Bare(storage, Loc.T("cleanupWindows"), Open);
         windows.Margin = new Thickness(0, 0, 6, 6);
         footer.Children.Add(windows);
+        keys["windows"] = windows;
         body.Children.Add(footer);
+        if (held is null) return;
+        (keys.GetValueOrDefault(held) is { IsEnabled: true } same ? same : windows).Focus();
+        held = null;
     }
 
     TextBlock Note(string text, Brush? color)
@@ -108,6 +133,8 @@ public sealed class CleanupPanel : Flyout
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 2, 8, 0)
         };
+        keys[category.Id] = check;
+        AutomationProperties.SetName(check, Loc.F("cleanupSelectOf", category.Label));
         check.Click += (_, _) =>
         {
             confirming = false;

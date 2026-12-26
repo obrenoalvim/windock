@@ -35,10 +35,17 @@
                 <StackPanel x:Name="Tabs" Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12"/>
 
                 <TextBox x:Name="Search" Grid.Row="2" Style="{StaticResource FlatBox}" Margin="0,0,0,12"
+                         AutomationProperties.Name="{Binding [pickerSearch], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"
                          TextChanged="OnSearch"/>
 
                 <ListBox x:Name="List" Grid.Row="3" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
+                         AutomationProperties.Name="{Binding [pickerTitle], Source={x:Static svc:Loc.Instance}, Mode=OneWay}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="OnConfirm">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel Margin="4,2" LastChildFill="True">
@@ -54,13 +61,13 @@
 
                 <DockPanel Grid.Row="4" Margin="0,16,0,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Content="{Binding [cancel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnCancel"/>
+                        <Button Content="{Binding [cancel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Focusable="True" Click="OnCancel"/>
                         <Button Content="{Binding [add], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Background="#FFB547" Foreground="#101114"
-                                FontWeight="Bold" Click="OnConfirm"/>
+                                FontWeight="Bold" Focusable="True" Click="OnConfirm"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="{Binding [browse], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Click="OnBrowse"/>
-                        <Button Content="{Binding [browseFolder], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="OnBrowseFolder"/>
+                        <Button Content="{Binding [browse], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Focusable="True" Click="OnBrowse"/>
+                        <Button Content="{Binding [browseFolder], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Focusable="True" Click="OnBrowseFolder"/>
                     </StackPanel>
                 </DockPanel>
             </Grid>
