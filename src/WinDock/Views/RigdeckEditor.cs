@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -15,6 +16,7 @@ public sealed class RigdeckEditor : Window
     readonly TextBox name;
     readonly StackPanel rows = new();
     readonly ScrollViewer scroll;
+    readonly Button add;
 
     public RigAction Result => action;
 
@@ -49,17 +51,18 @@ public sealed class RigdeckEditor : Window
 
         name = new TextBox { Text = action.Name, Style = Res<Style>("FlatBox"), Foreground = ink, CaretBrush = ink, Margin = new Thickness(0, 4, 0, 14) };
         var nameLabel = new TextBlock { Text = Loc.T("rigdeckName"), FontSize = 10, Foreground = muted };
+        AutomationProperties.SetName(name, Loc.T("rigdeckName"));
 
         scroll = new ScrollViewer { Content = rows, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
-        var add = new Button { Content = "+  " + Loc.T("rigdeckAddStep"), Style = Res<Style>("ActionButton"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
+        add = new Button { Content = "+  " + Loc.T("rigdeckAddStep"), Style = Res<Style>("ActionButton"), Focusable = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
         add.Click += (_, _) => AddMenu(add);
 
-        var cancel = new Button { Content = Loc.T("cancel"), Style = Res<Style>("GhostButton"), Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = Loc.T("cancel"), Style = Res<Style>("GhostButton"), Focusable = true, Margin = new Thickness(0, 0, 8, 0) };
         cancel.Click += (_, _) => DialogResult = false;
-        var save = new Button { Content = Loc.T("rigdeckSave"), Style = Res<Style>("ActionButton"), Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x1E)), Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x11, 0x14)), FontWeight = FontWeights.Bold };
+        var save = new Button { Content = Loc.T("rigdeckSave"), Style = Res<Style>("ActionButton"), Focusable = true, Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x1E)), Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x11, 0x14)), FontWeight = FontWeights.Bold };
         save.Click += (_, _) => Save();
-        var together = new ToggleButton { Style = Res<Style>("ChipToggle"), Content = Loc.T("rigdeckParallel"), IsChecked = action.Parallel, Margin = new Thickness(10, 12, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var together = new ToggleButton { Style = Res<Style>("ChipToggle"), Focusable = true, Content = Loc.T("rigdeckParallel"), IsChecked = action.Parallel, Margin = new Thickness(10, 12, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         together.Click += (_, _) => action.Parallel = together.IsChecked == true;
         var footer = new DockPanel { Margin = new Thickness(0, 18, 0, 0) };
         var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancel, save } };
@@ -197,7 +200,7 @@ public sealed class RigdeckEditor : Window
         return icon;
     }
 
-    Border Tool(string glyph, string tip, Action click)
+    Button Tool(string glyph, string label, Action click)
     {
         var icon = new TextBlock
         {
@@ -208,15 +211,21 @@ public sealed class RigdeckEditor : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        var tool = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = tip, Child = icon };
+        var tool = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(1), Child = icon };
         tool.MouseEnter += (_, _) => tool.Background = new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
         tool.MouseLeave += (_, _) => tool.Background = Brushes.Transparent;
-        tool.MouseLeftButtonUp += (_, e) =>
+        var button = new Button
         {
-            e.Handled = true;
-            click();
+            Content = tool,
+            Cursor = Cursors.Hand,
+            ToolTip = label,
+            Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }
         };
-        return tool;
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, _) => click();
+        button.GotKeyboardFocus += (_, _) => tool.BorderBrush = Res<Brush>("Ink");
+        button.LostKeyboardFocus += (_, _) => tool.BorderBrush = Brushes.Transparent;
+        return button;
     }
 
     Grid Row(int index, RigStepSpec step)
@@ -234,6 +243,7 @@ public sealed class RigdeckEditor : Window
         else
         {
             var box = new TextBox { Text = step.Target, Style = Res<Style>("FlatBox"), Foreground = ink, CaretBrush = ink, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(box, Loc.F("rigStepTargetOf", index + 1));
             if (step.Type == RigStep.Keys) box.ToolTip = "ctrl+shift+m, win+d, f13, volumemute";
             void Check()
             {
@@ -251,14 +261,14 @@ public sealed class RigdeckEditor : Window
 
         if (step.Type == RigStep.Open)
         {
-            var monitor = new Button { Style = Res<Style>("GhostButton"), Content = MonitorText(step) };
+            var monitor = new Button { Style = Res<Style>("GhostButton"), Focusable = true, Content = MonitorText(step) };
             monitor.Click += (_, _) =>
             {
                 var count = Forms.Screen.AllScreens.Length;
                 step.Monitor = step.Monitor is null ? 0 : step.Monitor + 1 >= count ? null : step.Monitor + 1;
                 monitor.Content = MonitorText(step);
             };
-            var full = new ToggleButton { Style = Res<Style>("ChipToggle"), Content = Loc.T("rigFullscreen"), IsChecked = step.Fullscreen, Margin = new Thickness(6, 0, 0, 0) };
+            var full = new ToggleButton { Style = Res<Style>("ChipToggle"), Focusable = true, Content = Loc.T("rigFullscreen"), IsChecked = step.Fullscreen, Margin = new Thickness(6, 0, 0, 0) };
             full.Click += (_, _) => step.Fullscreen = full.IsChecked == true;
             options.Children.Add(monitor);
             options.Children.Add(full);
@@ -275,12 +285,13 @@ public sealed class RigdeckEditor : Window
         }
 
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
-        if (index > 0) tools.Children.Add(Tool("", "", () => Move(index, -1)));
-        if (index < action.Steps.Count - 1) tools.Children.Add(Tool("", "", () => Move(index, 1)));
-        tools.Children.Add(Tool("", Loc.T("todoRemove"), () =>
+        if (index > 0) tools.Children.Add(Tool("", Loc.F("rigStepUpOf", index + 1), () => Move(index, -1)));
+        if (index < action.Steps.Count - 1) tools.Children.Add(Tool("", Loc.F("rigStepDownOf", index + 1), () => Move(index, 1)));
+        tools.Children.Add(Tool("", Loc.F("rigStepRemoveOf", index + 1), () =>
         {
             action.Steps.RemoveAt(index);
             Fill();
+            Refocus(Loc.F("rigStepRemoveOf", Math.Min(index, action.Steps.Count - 1) + 1));
         }));
 
         var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
@@ -312,5 +323,14 @@ public sealed class RigdeckEditor : Window
     {
         (action.Steps[index], action.Steps[index + by]) = (action.Steps[index + by], action.Steps[index]);
         Fill();
+        var (same, other) = by < 0 ? ("rigStepUpOf", "rigStepDownOf") : ("rigStepDownOf", "rigStepUpOf");
+        Refocus(Loc.F(same, index + by + 1), Loc.F(other, index + by + 1));
+    }
+
+    void Refocus(params string[] names)
+    {
+        var tools = rows.Children.OfType<Grid>().SelectMany(g => g.Children.OfType<StackPanel>()).SelectMany(p => p.Children.OfType<Button>()).ToList();
+        var next = names.Select(n => tools.FirstOrDefault(t => AutomationProperties.GetName(t) == n)).FirstOrDefault(t => t is not null);
+        (next ?? add).Focus();
     }
 }

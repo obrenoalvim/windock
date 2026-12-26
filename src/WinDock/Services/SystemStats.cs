@@ -7,6 +7,32 @@ namespace WinDock.Services;
 
 public sealed record BatteryState(bool Present, int Percent, bool Charging, TimeSpan? Left);
 
+public sealed class SharedReading<T>(Func<DateTime, T> read, Action? close = null)
+{
+    static readonly TimeSpan Fresh = TimeSpan.FromMilliseconds(900);
+    int holders;
+    DateTime at;
+    T? last;
+
+    public void Hold() => holders++;
+
+    public void Release()
+    {
+        if (--holders > 0) return;
+        at = default;
+        close?.Invoke();
+    }
+
+    public T Read(DateTime now)
+    {
+        if (now >= at && now - at < Fresh) return last!;
+        at = now;
+        return last = read(now);
+    }
+}
+
+public sealed record MachineLoad(double Cpu, double Ram, double? Gpu);
+
 public sealed class NetworkMeter
 {
     readonly Dictionary<string, (long Down, long Up)> last = [];
@@ -80,11 +106,19 @@ public sealed class SelfUsage
 }
 
 // ponytail: sums the 3D engine across processes like Task Manager's GPU column; other engines (video, copy) ignored
-public sealed class GpuMeter
+public sealed class GpuMeter : IDisposable
 {
     const uint FmtDouble = 0x200, MoreData = 0x800007D2;
     nint query, counter;
     bool broken;
+
+    public bool IsOpen => query != 0;
+
+    public void Dispose()
+    {
+        if (query != 0) PdhCloseQuery(query);
+        query = counter = 0;
+    }
 
     [StructLayout(LayoutKind.Sequential)] struct Value { public uint Status; public double Double; }
     [StructLayout(LayoutKind.Sequential)] struct Item { public nint Name; public Value Value; }
@@ -92,6 +126,7 @@ public sealed class GpuMeter
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhOpenQuery(string? source, nint user, out nint query);
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounter(nint query, string path, nint user, out nint counter);
     [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(nint query);
+    [DllImport("pdh.dll")] static extern uint PdhCloseQuery(nint query);
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint size, out uint count, nint items);
 
     /// <summary>GPU load 0–100, or null when the machine exposes no GPU counters.</summary>
