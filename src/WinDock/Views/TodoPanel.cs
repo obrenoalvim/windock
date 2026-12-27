@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -13,7 +14,7 @@ public sealed class TodoPanel : Flyout
 
     readonly TodoWidget todo;
     readonly StackPanel list = new();
-    readonly Border clear;
+    readonly Button clear;
 
     public TodoPanel(TodoWidget todo, bool dark) : base(dark)
     {
@@ -21,6 +22,7 @@ public sealed class TodoPanel : Flyout
         var title = Text(Loc.T("widget_todo"), 13, font: Display);
         title.Margin = new Thickness(0, 0, 0, 10);
         var box = Field(new TextBox { Width = 280, Text = todo.Draft });
+        AutomationProperties.SetName(box, Loc.T("todoNew"));
         box.CaretIndex = box.Text.Length;
         box.TextChanged += (_, _) => todo.Draft = box.Text;
         box.KeyDown += (_, e) =>
@@ -33,7 +35,10 @@ public sealed class TodoPanel : Flyout
         var hint = Text(Loc.T("todoHint"), 10, muted: true);
         hint.Margin = new Thickness(0, 8, 0, 0);
         hint.TextWrapping = TextWrapping.Wrap;
-        clear = Action(Loc.T("todoClear"), () => Change(items => items.RemoveAll(i => i.Done)), "");
+        var face = Action(Loc.T("todoClear"), ClearDone, "");
+        clear = Bare(face, Loc.T("todoClear"), ClearDone);
+        clear.GotKeyboardFocus += (_, _) => face.BorderBrush = Ink;
+        clear.LostKeyboardFocus += (_, _) => face.BorderBrush = Track;
         clear.Margin = new Thickness(0, 10, 0, 0);
         clear.HorizontalAlignment = HorizontalAlignment.Left;
         var scroll = new ScrollViewer { Content = list, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -41,6 +46,8 @@ public sealed class TodoPanel : Flyout
         Fill();
         Loaded += (_, _) => box.Focus();
     }
+
+    void ClearDone() => Change(items => items.RemoveAll(i => i.Done));
 
     void Change(Action<List<TodoItem>> edit)
     {
@@ -80,17 +87,24 @@ public sealed class TodoPanel : Flyout
         text.TextWrapping = TextWrapping.Wrap;
         text.TextTrimming = TextTrimming.None;
         if (item.Done) text.TextDecorations = TextDecorations.Strikethrough;
-        var remove = Glyph("", 10);
+
+        var content = new DockPanel();
+        DockPanel.SetDock(check, Dock.Left);
+        content.Children.Add(check);
+        content.Children.Add(text);
+        void Toggle() => Change(items => items[index] = items[index] with { Done = !items[index].Done });
+        var toggle = Bare(content, Loc.F(item.Done ? "todoReopenOf" : "todoDoneOf", item.Text), Toggle);
+
+        void Remove() => Change(items => items.RemoveAt(index));
+        var remove = Bare(Glyph("", 10), Loc.F("clipRemove", item.Text), Remove);
         remove.Opacity = 0;
         remove.Margin = new Thickness(8, 0, 0, 0);
         remove.ToolTip = Loc.T("todoRemove");
 
         var line = new DockPanel();
-        DockPanel.SetDock(check, Dock.Left);
         DockPanel.SetDock(remove, Dock.Right);
-        line.Children.Add(check);
         line.Children.Add(remove);
-        line.Children.Add(text);
+        line.Children.Add(toggle);
         var row = new Border
         {
             Padding = new Thickness(4, 5, 4, 5),
@@ -98,6 +112,11 @@ public sealed class TodoPanel : Flyout
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand,
             Child = line
+        };
+        row.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            Toggle();
         };
         row.MouseEnter += (_, _) =>
         {
@@ -109,15 +128,15 @@ public sealed class TodoPanel : Flyout
             row.Background = Brushes.Transparent;
             remove.Opacity = 0;
         };
-        remove.MouseLeftButtonUp += (_, e) =>
+        row.GotKeyboardFocus += (_, _) =>
         {
-            e.Handled = true;
-            Change(items => items.RemoveAt(index));
+            row.Background = Hover;
+            remove.Opacity = 1;
         };
-        row.MouseLeftButtonUp += (_, e) =>
+        row.LostKeyboardFocus += (_, _) =>
         {
-            e.Handled = true;
-            Change(items => items[index] = items[index] with { Done = !items[index].Done });
+            row.Background = Brushes.Transparent;
+            remove.Opacity = 0;
         };
         return row;
     }

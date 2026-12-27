@@ -13,6 +13,8 @@ public static partial class Badges
     static DispatcherTimer? poll;
     static bool reading;
 
+    public static bool Paused { get; set; }
+
     public static IReadOnlyDictionary<string, int> Current { get; private set; } = new Dictionary<string, int>();
 
     public static event Action? Changed;
@@ -28,7 +30,7 @@ public static partial class Badges
 
     public static async Task Refresh(Func<IReadOnlyDictionary<string, int>?> read)
     {
-        if (reading) return;
+        if (Paused || reading) return;
         reading = true;
         try
         {

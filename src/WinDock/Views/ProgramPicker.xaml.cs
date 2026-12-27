@@ -26,16 +26,18 @@ public partial class ProgramPicker : Window
 
     string category = All;
 
-    public ProgramPicker()
+    public ProgramPicker() : this(Catalog.Load()) { }
+
+    public ProgramPicker(IEnumerable<CatalogEntry> catalog)
     {
         InitializeComponent();
-        var entries = Catalog.Load().Select(e => new PickerEntry(e)).ToList();
+        var entries = catalog.Select(e => new PickerEntry(e)).ToList();
         List.ItemsSource = entries;
 
         string[] names = [All, Catalog.Programs, Catalog.Store, .. Games.Platforms];
         foreach (var name in names.Where(n => n == All || entries.Any(e => e.Entry.Category == n)))
         {
-            var tab = new ToggleButton { Content = Loc.T(name == All ? "tabAll" : "cat" + name), Style = (Style)FindResource("ChipToggle"), IsChecked = name == All, Tag = name };
+            var tab = new ToggleButton { Content = Loc.T(name == All ? "tabAll" : "cat" + name), Style = (Style)FindResource("ChipToggle"), Focusable = true, IsChecked = name == All, Tag = name };
             tab.Click += OnTab;
             Tabs.Children.Add(tab);
         }

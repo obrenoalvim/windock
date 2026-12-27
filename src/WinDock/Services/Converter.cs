@@ -27,6 +27,7 @@ public static class Converter
 
     static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".jfif", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".ico", ".tga", ".qoi"];
     static readonly string[] VideoExtensions = [".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".wmv", ".flv", ".mpg", ".mpeg", ".ts", ".mts", ".m2ts", ".3gp", ".ogv"];
+    static readonly string[] Mp4Like = [".mp4", ".m4v", ".mov", ".3gp"];
     static readonly string[] AudioExtensions = [".mp3", ".wav", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".wma", ".aiff", ".aif", ".amr"];
     static readonly string[] DocumentExtensions = [".doc", ".docx", ".odt", ".rtf", ".txt", ".html", ".htm"];
     static readonly string[] ImageCodecs = ["png", "mjpeg", "webp", "bmp", "tiff", "gif", "jpegls", "jpeg2000", "targa", "ico", "qoi"];
@@ -41,7 +42,7 @@ public static class Converter
         new("mp4", ".mp4", [MediaKind.Video, MediaKind.Animation], ["-vf", EvenSize, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]),
         new("mp4small", ".mp4", [MediaKind.Video], ["-vf", EvenSize, "-c:v", "libx264", "-preset", "medium", "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart"]),
         new("webm", ".webm", [MediaKind.Video, MediaKind.Animation], ["-c:v", "libvpx-vp9", "-crf", "33", "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", "-c:a", "libopus", "-b:a", "128k"]),
-        new("mkv", ".mkv", [MediaKind.Video], ["-map", "0", "-c", "copy"]),
+        new("mkv", ".mkv", [MediaKind.Video], ["-map", "0", "-map", "-0:d", "-c", "copy"]),
         new("gif", ".gif", [MediaKind.Video], ["-filter_complex", GifPalette, "-loop", "0"]),
         new("webpanim", ".webp", [MediaKind.Animation], ["-c:v", "libwebp_anim", "-quality", "80", "-loop", "0"]),
         new("mp3", ".mp3", [MediaKind.Video, MediaKind.Audio], ["-vn", "-c:a", "libmp3lame", "-q:a", "2"]),
@@ -193,6 +194,9 @@ public static class Converter
         && disposition.TryGetProperty("attached_pic", out var pic)
         && pic.ValueKind == JsonValueKind.Number && pic.GetInt32() == 1;
 
+    public static string[] ArgsFor(ConvertTarget target, string source) =>
+        target.Id == "mkv" && Mp4Like.Contains(Path.GetExtension(source).ToLowerInvariant()) ? [.. target.Args, "-c:s", "srt"] : target.Args;
+
     public static string OutputFor(string source, ConvertTarget target)
     {
         var dir = Path.GetDirectoryName(source)!;
@@ -242,7 +246,7 @@ public static class Converter
         if (Ffmpeg() is not { } ffmpeg) return Loc.T("convertNoFfmpeg");
         return await WithLiteralNames(source, output, (from, to) =>
         {
-            var args = new[] { "-hide_banner", "-nostdin", "-n", "-i", from }.Concat(target.Args).Concat(["-progress", "pipe:1", "-nostats", to]).ToList();
+            var args = new[] { "-hide_banner", "-nostdin", "-n", "-i", from }.Concat(ArgsFor(target, from)).Concat(["-progress", "pipe:1", "-nostats", to]).ToList();
             return Execute(ffmpeg, args, to, token, line =>
             {
                 if (duration <= 0 || !line.StartsWith("out_time_us=", StringComparison.Ordinal)) return;

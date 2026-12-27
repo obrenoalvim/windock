@@ -52,9 +52,9 @@
 
                 <DockPanel Grid.Row="3" Margin="0,16,0,0">
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <Button Content="{Binding [cancel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="OnCancel"/>
+                        <Button Content="{Binding [cancel], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Focusable="True" Click="OnCancel"/>
                         <Button Content="{Binding [importEnv], Source={x:Static svc:Loc.Instance}, Mode=OneWay}" Style="{StaticResource ActionButton}" Background="#FFB547" Foreground="#101114"
-                                FontWeight="Bold" Click="OnImport"/>
+                                FontWeight="Bold" Focusable="True" Click="OnImport"/>
                     </StackPanel>
                 </DockPanel>
             </Grid>

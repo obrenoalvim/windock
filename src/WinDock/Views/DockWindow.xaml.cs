@@ -1368,9 +1368,11 @@ public partial class DockWindow : Window
         }
     }
 
+    public static bool Polls(bool autoHide, bool peeking, bool fullscreen) => peeking || autoHide && !fullscreen;
+
     void Poll()
     {
-        if (!(vm.Options.AutoHide || vm.Shell.Peeking))
+        if (!Polls(vm.Options.AutoHide, vm.Shell.Peeking, fullscreen))
         {
             poll.Stop();
             return;

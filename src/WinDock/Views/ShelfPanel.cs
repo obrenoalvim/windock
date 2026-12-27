@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -78,8 +79,8 @@ public sealed class ShelfPanel : Flyout
         body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 260, Margin = new Thickness(0, 0, 0, 10), VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
         var footer = new WrapPanel();
-        footer.Children.Add(Button(Loc.T("shelfCopy"), "", Copy));
-        footer.Children.Add(Button(Loc.T("shelfClear"), "", shelf.Clear));
+        footer.Children.Add(Command(Loc.T("shelfCopy"), "", Copy));
+        footer.Children.Add(Command(Loc.T("shelfClear"), "", shelf.Clear));
         body.Children.Add(footer);
     }
 
@@ -124,23 +125,20 @@ public sealed class ShelfPanel : Flyout
     Border Row(string file)
     {
         var selected = !unselected.Contains(file);
+        var name = Path.GetFileName(file.TrimEnd('\\'));
         var check = new CheckBox { IsChecked = selected, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        AutomationProperties.SetName(check, Loc.F("shelfSelectOf", name));
         check.Click += (_, _) =>
         {
             if (!unselected.Remove(file)) unselected.Add(file);
             Render();
         };
         var image = new Image { Source = ShellIcons.ForPath(file, 32), Width = 24, Height = 24, Margin = new Thickness(0, 0, 8, 0) };
-        var remove = Glyph("", 10);
+        void Remove() => shelf.Remove([file]);
+        var remove = Bare(Glyph("", 10), Loc.F("clipRemove", name), Remove);
         remove.Opacity = 0;
-        remove.Cursor = Cursors.Hand;
         remove.Margin = new Thickness(8, 0, 0, 0);
-        remove.MouseLeftButtonUp += (_, e) =>
-        {
-            e.Handled = true;
-            shelf.Remove([file]);
-        };
-        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Text(Path.GetFileName(file.TrimEnd('\\')), 11.5), Text(Path.GetDirectoryName(file) ?? "", 9.5, muted: true) } };
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Text(name, 11.5), Text(Path.GetDirectoryName(file) ?? "", 9.5, muted: true) } };
         var line = new DockPanel();
         DockPanel.SetDock(check, Dock.Left);
         DockPanel.SetDock(image, Dock.Left);
@@ -156,6 +154,16 @@ public sealed class ShelfPanel : Flyout
             remove.Opacity = 1;
         };
         row.MouseLeave += (_, _) =>
+        {
+            row.Background = Brushes.Transparent;
+            remove.Opacity = 0;
+        };
+        row.GotKeyboardFocus += (_, _) =>
+        {
+            row.Background = Hover;
+            remove.Opacity = 1;
+        };
+        row.LostKeyboardFocus += (_, _) =>
         {
             row.Background = Brushes.Transparent;
             remove.Opacity = 0;
@@ -178,10 +186,13 @@ public sealed class ShelfPanel : Flyout
         notify(Loc.F("shelfCopied", chosen.Count));
     }
 
-    Border Button(string label, string glyph, Action click)
+    Button Command(string label, string glyph, Action click)
     {
-        var button = Action(label, click, glyph);
+        var face = Action(label, click, glyph);
+        var button = Bare(face, label, click);
         button.Margin = new Thickness(0, 0, 6, 6);
+        button.GotKeyboardFocus += (_, _) => face.BorderBrush = Ink;
+        button.LostKeyboardFocus += (_, _) => face.BorderBrush = Track;
         return button;
     }
 }

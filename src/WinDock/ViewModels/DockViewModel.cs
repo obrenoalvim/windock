@@ -76,6 +76,8 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         Cs2Gsi.Shared.Changed += OnCs2;
         Badges.Changed += Rebuild;
         Badges.Start();
+        if (owner && !main.Dock.Enabled) Badges.Paused = true;
+        Microsoft.Win32.SystemEvents.SessionSwitch += OnSession;
         Rebuild();
         Tick();
     }
@@ -129,6 +131,27 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         if (!all) Tick(all: true);
     }
 
+    public bool Locked { get; private set; }
+
+    public void SetLocked(bool locked)
+    {
+        if (Locked == locked) return;
+        Locked = locked;
+        PauseBadges();
+        if (!locked) Tick(all: true);
+    }
+
+    void PauseBadges()
+    {
+        if (owner) Badges.Paused = Locked || !Options.Enabled;
+    }
+
+    void OnSession(object sender, Microsoft.Win32.SessionSwitchEventArgs e)
+    {
+        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.SessionUnlock)
+            global::System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => SetLocked(e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock));
+    }
+
     public event Action? Switched;
     public event Action? Layout;
 
@@ -180,6 +203,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     void OnOption(string name)
     {
+        if (name == nameof(DockOptions.Enabled)) PauseBadges();
         if (owner && name == nameof(DockOptions.FollowWindows) && !Options.FollowWindows)
         {
             tracker.ShowAll();
@@ -666,7 +690,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         var now = DateTime.Now;
         var last = ticked;
         ticked = now;
-        var shown = Options.Enabled && !offScreen ? Tiles.OfType<WidgetTile>().ToHashSet() : [];
+        var shown = Options.Enabled && !offScreen && !Locked ? Tiles.OfType<WidgetTile>().ToHashSet() : [];
         var next = DateTime.MaxValue;
         foreach (var w in widgets.Values.ToList())
         {
@@ -683,7 +707,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         lastShown.Clear();
         lastShown.UnionWith(shown);
 
-        if (SystemVisible && !offScreen)
+        if (SystemVisible && !offScreen && !Locked)
         {
             if (all || Overdue(now, systemDue, last))
             {
@@ -862,6 +886,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         MediaSessions.Shared.Changed -= OnMedia;
         Cs2Gsi.Shared.Changed -= OnCs2;
         Badges.Changed -= Rebuild;
+        Microsoft.Win32.SystemEvents.SessionSwitch -= OnSession;
         tracker.Changed -= Rebuild;
         tracker.Changed -= OnArrivals;
         if (owner) tracker.Changed -= main.Evaluate;

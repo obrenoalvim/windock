@@ -81,6 +81,7 @@ public sealed class DockHost : IDisposable
         {
             var own = perScreen && name != home ? new DockViewModel(vm.Main, vm.Shell, name, vm.Tracker) : null;
             if (own is not null) own.Tiles.CollectionChanged += OnTiles;
+            own?.SetLocked(vm.Locked);
             var window = new DockWindow(own ?? vm, openSettings, name);
             windows[name] = (window, own);
             window.Show();
