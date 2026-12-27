@@ -1119,6 +1119,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["textGrabEmpty"] = ("Mark an area and its text shows up here.", "Marque uma área e o texto dela aparece aqui."),
         ["textGrabNote"] = ("Kept in memory only. Gone when WinDock closes.", "Fica só na memória. Some ao fechar o WinDock."),
         ["textGrabCopy"] = ("Copy", "Copiar"),
+        ["textGrabCopyOf"] = ("Copy {0}", "Copiar {0}"),
         ["clipLimit"] = ("Limit reached: up to 10 pinned texts of 4000 characters each.", "Limite atingido: até 10 fixados de até 4000 caracteres cada."),
         ["unitsHint"] = ("Click to convert units", "Clique para converter unidades"),
         ["unitsCopied"] = ("Copied: {0}", "Copiado: {0}"),

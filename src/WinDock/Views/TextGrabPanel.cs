@@ -34,7 +34,7 @@ public sealed class TextGrabPanel : Flyout
             var rows = new StackPanel();
             foreach (var text in widget.Recent) rows.Children.Add(Row(text));
             content.Children.Add(rows);
-            var clear = Action(Loc.T("clipClear"), () =>
+            var clear = Command(Loc.T("clipClear"), Loc.T("clipClear"), () =>
             {
                 widget.Clear();
                 ShowList();
@@ -53,7 +53,7 @@ public sealed class TextGrabPanel : Flyout
 
     DockPanel Row(string text)
     {
-        var copy = Action(Loc.T("textGrabCopy"), () =>
+        var copy = Command(Loc.T("textGrabCopy"), Loc.F("textGrabCopyOf", TextGrab.Preview(text, 60)), () =>
         {
             widget.CopyText(text);
             SafeClose();
@@ -66,5 +66,14 @@ public sealed class TextGrabPanel : Flyout
         line.Children.Add(copy);
         line.Children.Add(label);
         return line;
+    }
+
+    Button Command(string label, string name, Action click)
+    {
+        var face = Action(label, click);
+        var button = Bare(face, name, click);
+        button.GotKeyboardFocus += (_, _) => face.BorderBrush = Ink;
+        button.LostKeyboardFocus += (_, _) => face.BorderBrush = Track;
+        return button;
     }
 }
