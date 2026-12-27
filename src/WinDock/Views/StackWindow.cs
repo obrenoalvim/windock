@@ -14,6 +14,11 @@ public sealed class StackWindow : Flyout
     readonly string path;
     Point? pressed;
 
+    public Action<DependencyObject, string> StartDrag { get; set; } = (source, file) =>
+        DragDrop.DoDragDrop(source, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+
+    public Func<MouseEventArgs, IInputElement, Point> PointerPosition { get; set; } = (e, relativeTo) => e.GetPosition(relativeTo);
+
     public StackWindow(FolderStack folder, bool dark) : this(folder.Path, dark) { }
 
     public StackWindow(string path, bool dark) : base(dark)
@@ -89,15 +94,16 @@ public sealed class StackWindow : Flyout
         };
         tile.GotKeyboardFocus += (_, _) => cell.Background = Hover;
         tile.LostKeyboardFocus += (_, _) => cell.Background = Brushes.Transparent;
-        tile.PreviewMouseLeftButtonDown += (_, e) => pressed = e.GetPosition(this);
+        tile.PreviewMouseLeftButtonDown += (_, e) => pressed = PointerPosition(e, this);
         tile.PreviewMouseLeftButtonUp += (_, _) => pressed = null;
-        tile.MouseMove += (_, e) =>
+        tile.PreviewMouseMove += (_, e) =>
         {
             if (pressed is not { } start || e.LeftButton != MouseButtonState.Pressed) return;
-            var now = e.GetPosition(this);
+            var now = PointerPosition(e, this);
             if (Math.Abs(now.X - start.X) < 6 && Math.Abs(now.Y - start.Y) < 6) return;
             pressed = null;
-            DragDrop.DoDragDrop(tile, new DataObject(DataFormats.FileDrop, new[] { entry.Path }), DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            tile.ReleaseMouseCapture();
+            StartDrag(tile, entry.Path);
         };
         tile.MouseRightButtonUp += (_, _) =>
         {
