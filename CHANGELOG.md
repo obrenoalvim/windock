@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - Converter: videos from phones and cameras that carry extra data, and MP4 or MOV files with subtitles, convert to MKV. They always failed before. The subtitles are kept.
 - Folder stack: dragging a file out of the open list works again.
+- An icon that bounces to ask for attention, or after a file is dropped on it, keeps growing under the mouse. It used to stop growing until WinDock restarted.
 
 ## [0.8.0] - 2026-12-25
 

@@ -454,7 +454,7 @@ public partial class DockWindow : Window
             return;
         }
         foreach (var tile in asking)
-            if (Strip.ItemContainerGenerator.ContainerFromItem(tile) is FrameworkElement element) Bounce(element);
+            if (ElementOf(tile) is { } element) Bounce(element);
     }
 
     void Spring(AppTile? app)
@@ -772,7 +772,7 @@ public partial class DockWindow : Window
         });
     }
 
-    static TranslateTransform Shift(UIElement element)
+    public static TranslateTransform Shift(UIElement element)
     {
         if (element.RenderTransform is TranslateTransform { IsFrozen: false } t) return t;
         var fresh = new TranslateTransform();
@@ -1125,7 +1125,7 @@ public partial class DockWindow : Window
     public bool OpenNth(int n, bool fresh)
     {
         if (DockViewModel.NthApp(vm.Tiles, n) is not { } app) return false;
-        var element = Strip.ItemContainerGenerator.ContainerFromItem(DockViewModel.Holder(vm.Tiles, app)) as FrameworkElement ?? Root;
+        var element = ElementOf(DockViewModel.Holder(vm.Tiles, app)) ?? Root;
         Dispatcher.BeginInvoke(() => OnApp(app, element, fresh ? MouseButton.Middle : MouseButton.Left));
         return true;
     }
@@ -1251,10 +1251,12 @@ public partial class DockWindow : Window
         Canvas.SetTop(FocusRing, bounds.Top - 3);
     }
 
-    FrameworkElement? ElementOf(DockTile tile) =>
-        Strip.ItemContainerGenerator.ContainerFromItem(tile) is ContentPresenter { } presenter && VisualTreeHelper.GetChildrenCount(presenter) > 0
+    public static FrameworkElement? ElementIn(ItemsControl strip, object item) =>
+        strip.ItemContainerGenerator.ContainerFromItem(item) is ContentPresenter { } presenter && VisualTreeHelper.GetChildrenCount(presenter) > 0
             ? VisualTreeHelper.GetChild(presenter, 0) as FrameworkElement
             : null;
+
+    FrameworkElement? ElementOf(DockTile tile) => ElementIn(Strip, tile);
 
     IReadOnlyList<string?> Names() => vm.Tiles.Select(t => t is SeparatorTile ? null : t.Spoken).ToList();
 
@@ -1802,10 +1804,13 @@ public partial class DockWindow : Window
             if (accepted) FolderDrop.Transfer(files, path, Copies(files, path, e));
             return;
         }
-        if (DropTarget(e, false) is (var app, var element))
+        if (DropTarget(e, false) is (var app, _))
         {
             if (app.Opener() is not (var exe, var args)) return;
-            if (Launcher.OpenWith(exe, args, files)) Bounce(element);
+            if (Launcher.OpenWith(exe, args, files))
+            {
+                if (ElementOf(app) is { } element) Bounce(element);
+            }
             else vm.Main.Notify(Loc.F("launchFailed", app.Name));
             return;
         }
