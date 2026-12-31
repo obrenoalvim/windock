@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Color picker: right-click the widget to copy one of the last 8 colors again, from Recent colors. The chosen color moves to the front of the list.
+
 ### Fixed
 - Converter: videos from phones and cameras that carry extra data, and MP4 or MOV files with subtitles, convert to MKV. They always failed before. The subtitles are kept.
 - Folder stack: dragging a file out of the open list works again.
+- An icon opened with Win+number, one that bounces to ask for attention or one that gets a file dropped on it keeps growing under the mouse. It used to stop growing until WinDock restarted.
 
 ## [0.8.0] - 2026-12-25
 

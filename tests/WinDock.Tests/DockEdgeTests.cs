@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Media;
 using WinDock.Models;
 using WinDock.Views;
@@ -359,6 +360,41 @@ public class DockEdgeTests
         panel.Arrange(new Rect(size));
         return (panel, items);
     }
+
+    [Fact]
+    public void Bounce_target_is_the_icon_inside_the_lens_container() => Sta(() =>
+    {
+        var icon = new FrameworkElementFactory(typeof(Border));
+        icon.SetValue(FrameworkElement.WidthProperty, 40.0);
+        icon.SetValue(FrameworkElement.HeightProperty, 40.0);
+        var lens = new FrameworkElementFactory(typeof(LensPanel));
+        lens.SetValue(LensPanel.InsetProperty, DockGeometry.Inset(DockEdge.Bottom, 40));
+        lens.SetValue(LensPanel.GapProperty, 8.0);
+        lens.SetValue(LensPanel.MagnificationProperty, 2.0);
+        lens.SetValue(LensPanel.RadiusProperty, 100.0);
+        lens.SetValue(LensPanel.PointerProperty, 200.0);
+        var strip = new ItemsControl
+        {
+            ItemsPanel = new ItemsPanelTemplate(lens),
+            ItemTemplate = new DataTemplate { VisualTree = icon },
+            ItemContainerStyle = new Style(typeof(ContentPresenter)) { Setters = { new Setter(LensPanel.LensProperty, true) } },
+            ItemsSource = new[] { "a", "b", "c" }
+        };
+        using var host = new HwndSource(new HwndSourceParameters("bounce") { Width = 400, Height = 200 }) { RootVisual = strip };
+        strip.UpdateLayout();
+
+        var container = (ContentPresenter)strip.ItemContainerGenerator.ContainerFromIndex(1);
+        var panel = (LensPanel)VisualTreeHelper.GetParent(container);
+        DockWindow.Shift(DockWindow.ElementIn(strip, "b")!).Y = -10;
+
+        Assert.IsType<ScaleTransform>(container.RenderTransform);
+        Assert.Equal(1, ((ScaleTransform)container.RenderTransform).ScaleX, 6);
+
+        panel.Amplitude = 1;
+        strip.UpdateLayout();
+        Assert.IsType<ScaleTransform>(container.RenderTransform);
+        Assert.True(((ScaleTransform)container.RenderTransform).ScaleX > 1.5);
+    });
 
     static void Sta(Action act)
     {

@@ -1088,6 +1088,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["waterGoal"] = ("Daily goal reached: {0} cups", "Meta do dia atingida: {0} copos"),
         ["colorPickHint"] = ("Click to pick a color from the screen", "Clique para pegar uma cor da tela"),
         ["colorPickRecent"] = ("Recent: {0}", "Recentes: {0}"),
+        ["colorPickRecentMenu"] = ("Recent colors", "Cores recentes"),
         ["colorCopied"] = ("Color {0} copied", "Cor {0} copiada"),
         ["colorCopyBusy"] = ("The clipboard is busy. Try again.", "A área de transferência está ocupada. Tente de novo."),
         ["snippetsHint"] = ("Click to copy a saved text", "Clique para copiar um texto pronto"),
