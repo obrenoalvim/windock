@@ -18,6 +18,8 @@ A glass dock for Windows with environments, live widgets and a Mac-style magnify
 
 [Install](#install) · [Quick start](#quick-start) · [The dock](#the-dock) · [Widgets](#widgets) · [Shortcuts](#shortcuts) · [Environments](#environments) · [FAQ](#faq) · [Build](#build) · [Landing page](https://windock-app.vercel.app)
 
+<img src=".github/demo.gif" alt="WinDock demo: icons grow under the pointer and each environment swaps the dock" width="860">
+
 </div>
 
 ---

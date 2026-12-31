@@ -18,6 +18,8 @@ Um dock de vidro para o Windows com ambientes, widgets ao vivo e a lente de ampl
 
 [Instalar](#instalar) · [Primeiros passos](#primeiros-passos) · [O dock](#o-dock) · [Widgets](#widgets) · [Atalhos](#atalhos) · [Ambientes](#ambientes) · [FAQ](#faq) · [Compilar](#compilar) · [Site](https://windock-app.vercel.app/pt-br/)
 
+<img src=".github/demo.gif" alt="WinDock demo: icons grow under the pointer and each environment swaps the dock" width="860">
+
 </div>
 
 ---
