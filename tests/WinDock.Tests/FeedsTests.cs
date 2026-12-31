@@ -24,6 +24,17 @@ public class FeedsTests
     }
 
     [Fact]
+    public void Age_turns_into_days_after_the_first_one()
+    {
+        var now = new DateTimeOffset(2026, 12, 30, 9, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(Loc.F("feedAgo", "23 h 59 min"), Feeds.Ago(now.AddMinutes(-1439), now));
+        Assert.Equal(Loc.F("feedAgo", Loc.T("habitDay")), Feeds.Ago(now.AddDays(-1), now));
+        Assert.Equal(Loc.F("feedAgo", Loc.F("habitDays", 1708)), Feeds.Ago(now.AddDays(-1708), now));
+        Assert.Equal(Loc.F("feedAgo", "0 min"), Feeds.Ago(now.AddMinutes(5), now));
+    }
+
+    [Fact]
     public void Rss_items_give_title_link_and_date_and_an_item_without_link_has_none()
     {
         var items = Parse("""

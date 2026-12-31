@@ -1040,6 +1040,7 @@ public partial class DockWindow : Window
             ScoreWidget score => new ScorePanel(score, Dark),
             UptimeWidget uptime => new UptimePanel(uptime, Dark),
             FeedWidget feed => new FeedPanel(feed, Dark),
+            GitHubWidget github => new GitHubPanel(github, Dark),
             IntervalWidget interval => new IntervalPanel(interval, Dark),
             PasswordWidget password => new PasswordPanel(password, Dark),
             QrWidget qr => new QrPanel(qr, Dark),

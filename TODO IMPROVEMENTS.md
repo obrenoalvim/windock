@@ -17,9 +17,9 @@
 - **Category:** Feature
 - **Flagged by:** PO, UX
 - **Source:** https://dock.oprimo.dev/
-- **What:** Still missing: the world clock has no analog face (`WidgetSpec.WorldClock` in `ViewModels/Widgets.cs`), the calendar shows national holidays but no events from Outlook or Google, there is no favorite sites widget (the web apps in `ViewModels/WebApps.cs` are pins, not a widget), and there are no GitHub PRs waiting for review.
+- **What:** Still missing: the world clock has no analog face (`WidgetSpec.WorldClock` in `ViewModels/Widgets.cs`), the calendar shows national holidays but no events from Outlook or Google, and there is no favorite sites widget (the web apps in `ViewModels/WebApps.cs` are pins, not a widget).
 - **Where:** `src/WinDock/ViewModels/Widgets.cs`, `Views/CalendarPanel.cs`
-- **Why:** PrimoDock lists 31 widgets; WinDock has 56 (`WidgetSpec.Kinds`).
+- **Why:** PrimoDock lists 31 widgets; WinDock has 57 (`WidgetSpec.Kinds`).
 - **Risk:** Calendar events need Outlook or Google access.
 - **Effort:** Medium each
 

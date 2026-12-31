@@ -84,6 +84,7 @@ Os programas do cartão **Sempre fixos** aparecem em todos os ambientes, antes d
 | Timer | Contagem regressiva com anel | Inicia ou pausa | Role para ajustar os minutos, que ficam salvos; avisa no fim, mesmo em outro ambiente ou depois de reiniciar |
 | Treino intervalado | Quanto falta na fase e a série | Painel para iniciar, pausar, pular ou recomeçar | Preparo, esforço, descanso e séries à sua escolha; som a cada troca e aviso no fim |
 | Notícias | Quantas manchetes são novas | Painel com até 15 manchetes de um feed RSS ou Atom; clique para abrir | Uma leitura a cada 10 minutos, só com o widget no dock |
+| GitHub | Quantas pull requests e issues esperam por você | Painel com as revisões pedidas, as pull requests de outras pessoas nos seus repositórios e as verificações falhando; clique para abrir | Precisa do [GitHub CLI](https://cli.github.com) logado (`gh auth login`). Usa o seu login, não guarda token; uma leitura a cada 10 minutos, só com o widget no dock |
 | Site no ar | Se um site responde e em quanto tempo | Painel com as últimas 20 consultas, consultar agora e abrir o site | Uma consulta por minuto, só com o widget no dock; pode avisar quando o site cai e quando volta |
 | Contagem regressiva | Dias até uma data | | Data e nome no cartão do ambiente; Natal por padrão |
 | Relógio mundial | A hora em outra cidade e a diferença para a sua | | Cidade e formato de 12 ou 24 horas nas configurações dele |

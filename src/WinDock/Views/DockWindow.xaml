@@ -73,6 +73,10 @@
             <GradientStop Color="#2E3D52" Offset="0"/>
             <GradientStop Color="#18202C" Offset="1"/>
         </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WGitHub" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#30363D" Offset="0"/>
+            <GradientStop Color="#161B22" Offset="1"/>
+        </LinearGradientBrush>
         <SolidColorBrush x:Key="WLow" Color="#FF6B5E"/>
         <LinearGradientBrush x:Key="WMusic" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#2D2F3A" Offset="0"/>
@@ -698,6 +702,25 @@
                     </Border>
                 </Viewbox>
             </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:GitHubWidget}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
+                <Viewbox>
+                    <Border x:Name="Face" Style="{StaticResource WidgetFace}" Background="{DynamicResource WGitHub}">
+                        <StackPanel VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{Binding Pair}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Change}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Viewbox>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Stale}" Value="True">
+                    <Setter TargetName="Face" Property="Opacity" Value="0.5"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:CountdownWidget}">

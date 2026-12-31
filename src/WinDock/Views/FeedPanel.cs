@@ -78,7 +78,7 @@ public sealed class FeedPanel : Flyout
         headline.TextWrapping = TextWrapping.Wrap;
         headline.MaxHeight = 32;
         line.Children.Add(headline);
-        if (item.Published is { } at) line.Children.Add(Text(Loc.F("feedAgo", AppUsage.Long(Math.Max(0, (DateTimeOffset.Now - at).TotalSeconds))), 9.5, muted: true));
+        if (item.Published is { } at) line.Children.Add(Text(Feeds.Ago(at, DateTimeOffset.Now), 9.5, muted: true));
         return Feeds.Web(item.Link) is { } link ? Bare(line, item.Title, () => Open(link)) : line;
     }
 

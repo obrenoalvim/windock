@@ -84,6 +84,7 @@ Programs in the **Always pinned** card show in every environment, before the oth
 | Timer | Countdown with a ring | Start or pause | Scroll to set the minutes, which are remembered; notifies at the end, even in another environment or after a restart |
 | Interval training | Time left in the phase and the set | Panel to start, pause, skip or start over | Get ready, effort, rest and sets are yours; a sound at each change and a notice at the end |
 | News | How many headlines are new | Panel with up to 15 headlines from an RSS or Atom feed; click to open | One read every 10 minutes, only while the widget is on the dock |
+| GitHub | How many pull requests and issues wait for you | Panel with reviews requested, your repos' pull requests from others and your failing checks; click to open | Needs the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`). Uses your own login, stores no token; one read every 10 minutes, only while the widget is on the dock |
 | Site status | Whether a site answers and how fast | Panel with the last 20 checks, check now and open the site | One check a minute, only while the widget is on the dock; can warn when the site goes down and when it is back |
 | Countdown | Days left to a date | | Set the date and name on the environment card; Christmas by default |
 | World clock | The time in another city and the difference to yours | | Pick the city and 12 or 24 hours in its settings |

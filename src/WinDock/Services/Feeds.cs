@@ -91,6 +91,17 @@ public static class Feeds
     public static string? Web(string? link) =>
         Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme is ("http" or "https") ? uri.AbsoluteUri : null;
 
+    public static string Ago(DateTimeOffset at, DateTimeOffset now)
+    {
+        var age = now - at;
+        return Loc.F("feedAgo", age.Days switch
+        {
+            < 1 => AppUsage.Long(Math.Max(0, age.TotalSeconds)),
+            1 => Loc.T("habitDay"),
+            _ => Loc.F("habitDays", age.Days)
+        });
+    }
+
     public static string Key(FeedItem item) => item.Link ?? item.Title;
 
     public static int Fresh(IEnumerable<FeedItem> items, DateTimeOffset seen, DateTimeOffset now, IReadOnlyCollection<string>? read = null) =>

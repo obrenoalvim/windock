@@ -166,6 +166,7 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         WidgetSpec.Score => new ScoreWidget(key, spec),
         WidgetSpec.Uptime => new UptimeWidget(key, spec, Uptime.For),
         WidgetSpec.Feed => new FeedWidget(key, spec, Feeds.For),
+        WidgetSpec.GitHub => new GitHubWidget(key, spec, GitHubMonitor.Shared),
         WidgetSpec.Password => new PasswordWidget(key, spec),
         WidgetSpec.QrCode => new QrWidget(key, spec),
         WidgetSpec.Reminders => new ReminderWidget(key, spec),
@@ -2907,6 +2908,78 @@ public sealed partial class FeedWidget(string key, WidgetSpec spec, Func<string,
             : items.Count == 0 ? Loc.T("feedNone") : "";
         Tip = items.Count > 0 ? items[0].Title : Status;
         Stale = items.Count == 0;
+        RefreshFace();
+        Changed?.Invoke();
+    }
+}
+
+public sealed partial class GitHubWidget : WidgetTile
+{
+    const string Icon = "\uE943";
+
+    public static readonly (GitHubKind Kind, string Key)[] Sections = [(GitHubKind.Review, "githubReview"), (GitHubKind.Others, "githubOthers"), (GitHubKind.Failing, "githubFailing")];
+
+    readonly GitHubMonitor monitor;
+
+    [ObservableProperty] string pair = "";
+    [ObservableProperty] string value = "—";
+    [ObservableProperty] string change = "";
+    [ObservableProperty] string tip = "";
+    [ObservableProperty] bool stale = true;
+
+    public event Action? Changed;
+
+    public GitHubWidget(string key, WidgetSpec spec, GitHubMonitor monitor) : base(key, spec)
+    {
+        this.monitor = monitor;
+        monitor.Updated += Poke;
+    }
+
+    public override bool HasPanel => true;
+    public override DateTime Due(DateTime now) => monitor.Due;
+    public IReadOnlyList<GitHubItem> Items => monitor.Items;
+    public int Total => monitor.Total;
+    public string Status { get; private set; } = "";
+
+    protected override CompactFace Compact() => new(Value, Pair, Glyph: Icon, Tip: Tip, Dim: Stale);
+
+    public override void Dispose()
+    {
+        monitor.Updated -= Poke;
+        base.Dispose();
+    }
+
+    public override void Tick(DateTime now)
+    {
+        monitor.Tick(now);
+        Show();
+    }
+
+    public void CheckNow()
+    {
+        if (monitor.Refresh(DateTime.Now)) Poke();
+    }
+
+    public static string Reason(GitHubFailure failure) => Loc.T(failure switch
+    {
+        GitHubFailure.NoCli => "githubNoCli",
+        GitHubFailure.SignedOut => "githubSignedOut",
+        GitHubFailure.Timeout => "githubTimeout",
+        GitHubFailure.Broken => "githubBroken",
+        _ => "githubNoReply"
+    });
+
+    void Show()
+    {
+        Pair = Loc.T("widget_github");
+        Value = monitor.Loaded ? monitor.Total.ToString(CultureInfo.InvariantCulture) : "—";
+        Change = monitor.Loaded ? Loc.T(monitor.Total == 0 ? "githubNothing" : "githubWaiting") : "";
+        Status = monitor.Failure is not GitHubFailure.None ? Reason(monitor.Failure)
+            : monitor.Loaded ? "" : Loc.T("githubReading");
+        Tip = monitor.Loaded
+            ? string.Join(" · ", Sections.Select(s => $"{Loc.T(s.Key)}: {monitor.Counts.GetValueOrDefault(s.Kind)}"))
+            : Status;
+        Stale = !monitor.Loaded;
         RefreshFace();
         Changed?.Invoke();
     }

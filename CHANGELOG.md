@@ -8,8 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Color picker: right-click the widget to copy one of the last 8 colors again, from Recent colors. The chosen color moves to the front of the list.
+- GitHub widget: shows how many pull requests and issues wait for you, with a panel that lists reviews requested, other people's pull requests on your repos and your failing checks; click one to open it. It runs the `gh` command with your own login and stores no token. It needs the GitHub CLI installed and signed in.
 
 ### Fixed
+- News: a headline older than a day shows its age in days, not in hundreds of hours.
 - Converter: videos from phones and cameras that carry extra data, and MP4 or MOV files with subtitles, convert to MKV. They always failed before. The subtitles are kept.
 - Folder stack: dragging a file out of the open list works again.
 - An icon opened with Win+number, one that bounces to ask for attention or one that gets a file dropped on it keeps growing under the mouse. It used to stop growing until WinDock restarted.
