@@ -152,7 +152,12 @@ public class LibraryTests
 
         Assert.Equal("My Game.lnk", pin.LinkName);
         Assert.Equal("WinDock.Steam.42.open", pin.AppId);
-        Assert.Equal("WinDock.Steam.42.open", ShellLinks.ReadAppId(WriteTemp(snapshot.Links["My Game.lnk"])));
+        var path = WriteTemp(snapshot.Links["My Game.lnk"]);
+        try
+        {
+            Assert.Equal("WinDock.Steam.42.open", ShellLinks.ReadAppId(path));
+        }
+        finally { File.Delete(path); }
     }
 
     [Fact]
