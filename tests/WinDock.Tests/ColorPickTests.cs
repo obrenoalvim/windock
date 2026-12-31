@@ -1,3 +1,4 @@
+using WinDock.Models;
 using WinDock.ViewModels;
 using WinDock.Views;
 
@@ -5,6 +6,21 @@ namespace WinDock.Tests;
 
 public class ColorPickTests
 {
+    [Fact]
+    public void Recent_lists_the_newest_color_first()
+    {
+        var widget = new ColorPickWidget("pick", new WidgetSpec { Kind = WidgetSpec.ColorPicker, Text = "#00FF00 #FF0000" });
+        Assert.Equal(new[] { "#00FF00", "#FF0000" }, widget.Recent);
+    }
+
+    [Fact]
+    public void Recent_ignores_invalid_text_and_is_empty_without_colors()
+    {
+        var widget = new ColorPickWidget("pick", new WidgetSpec { Kind = WidgetSpec.ColorPicker, Text = "lixo #ff0000 #12345 #00ff00" });
+        Assert.Equal(new[] { "#FF0000", "#00FF00" }, widget.Recent);
+        Assert.Empty(new ColorPickWidget("pick", new WidgetSpec { Kind = WidgetSpec.ColorPicker }).Recent);
+    }
+
     [Fact]
     public void Hex_writes_each_channel_with_two_digits()
     {

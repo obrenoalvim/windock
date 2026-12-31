@@ -1620,6 +1620,7 @@ public partial class DockWindow : Window
     void WidgetMenu(WidgetTile widget, FrameworkElement element)
     {
         var menu = new ContextMenu();
+        if (widget is ColorPickWidget picker && picker.Recent.Count > 0) menu.Items.Add(RecentColors(picker));
         if (widget is TextGrabWidget) menu.Items.Add(Item(Loc.T("textGrabRecent"), () => OpenPanel(widget, element)));
         if (widget is StopwatchWidget watch && watch.CanMark) menu.Items.Add(Item(Loc.T("stopwatchLap"), () =>
         {
@@ -1643,6 +1644,18 @@ public partial class DockWindow : Window
         menu.Items.Add(looks);
         menu.Items.Add(Item(Loc.T("editWidgets"), openSettings));
         Open(menu);
+    }
+
+    static MenuItem RecentColors(ColorPickWidget picker)
+    {
+        var recent = new MenuItem { Header = Loc.T("colorPickRecentMenu") };
+        foreach (var hex in picker.Recent)
+        {
+            var item = Item(hex, () => picker.Pick(hex));
+            item.Icon = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), BorderBrush = Brush("#66FFFFFF"), Background = new SolidColorBrush(WidgetLooks.Hex(hex)) };
+            recent.Items.Add(item);
+        }
+        return recent;
     }
 
     void AddSizes(ContextMenu menu, WidgetTile widget)

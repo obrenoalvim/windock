@@ -200,6 +200,7 @@
                         <Border x:Name="Row" CornerRadius="8" Padding="10,7,14,7" Background="Transparent">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="Check" Text="✓" Width="16" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="#FFB547" Visibility="Hidden"/>
+                                <ContentPresenter x:Name="IconHost" ContentSource="Icon" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="{TemplateBinding Header}" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Ink}"/>
                                 <TextBlock x:Name="Arrow" Text="›" Margin="14,0,0,0" FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource Muted}" Visibility="Collapsed"/>
                             </StackPanel>
@@ -220,6 +221,9 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="IconHost" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Row" Property="Opacity" Value="0.4"/>

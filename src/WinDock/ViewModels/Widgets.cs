@@ -1888,6 +1888,8 @@ public sealed partial class ColorPickWidget(string key, WidgetSpec spec) : Widge
         (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(IsHex).Select(c => c.ToUpperInvariant()).Distinct().Take(Keep).ToList();
 
+    public IReadOnlyList<string> Recent => Parse(Spec.Text);
+
     public static string Add(string? text, string hex)
     {
         var colors = Parse(text);
