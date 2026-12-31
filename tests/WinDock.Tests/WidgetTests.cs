@@ -686,7 +686,7 @@ public class WidgetTests
         string[] surfaces =
         [
             "WClock", "WPomodoro", "WBreak", "WStopwatch", "WTimer", "WInterval", "WCountdown", "WProgress", "WActivity", "WBattery", "WDisk", "WPeripherals", "WServers", "WMusic",
-            "WWeather", "WWeatherNight", "WNetwork", "WTodo", "WWater", "WCurrency", "WUptime", "WFeed", "WColorPick", "WTextGrab", "WSnippets", "WSearch", "WClipboard", "WKeepAwake", "WPower", "WUnits", "WCalc", "WDraw", "WCounter", "WScore", "WPassword", "WQrCode", "WReminders", "WHabits", "WCalendar", "WShots", "WPhotos", "WUsage", "WClaude", "WClaudeHot", "WNote", "WRigdeck", "WSteam", "WEpic", "CoverScrim"
+            "WWeather", "WWeatherNight", "WNetwork", "WTodo", "WWater", "WCurrency", "WUptime", "WFeed", "WColorPick", "WTextGrab", "WSnippets", "WSearch", "WClipboard", "WKeepAwake", "WPower", "WUnits", "WCalc", "WDraw", "WCounter", "WScore", "WPassword", "WQrCode", "WReminders", "WHabits", "WCalendar", "WShots", "WPhotos", "WUsage", "WClaude", "WClaudeHot", "WNote", "WRigdeck", "WSteam", "WEpic", "WGitHub", "CoverScrim"
         ];
         foreach (var surface in surfaces)
             if (!WidgetLooks.Readable(Stops(surface))) failures.Add($"colorful/{surface}");

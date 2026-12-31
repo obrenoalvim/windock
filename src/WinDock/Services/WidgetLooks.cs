@@ -31,7 +31,7 @@ public static class WidgetLooks
     static readonly string[] Surfaces =
     [
         "WClock", "WPomodoro", "WBreak", "WStopwatch", "WTimer", "WInterval", "WCountdown", "WProgress", "WActivity", "WBattery", "WDisk",
-        "WPeripherals", "WServers", "WMusic", "WWeather", "WWeatherNight", "WNetwork", "WNote", "WTodo", "WWater", "WCurrency", "WUptime", "WFeed", "WColorPick", "WTextGrab", "WSnippets", "WSearch", "WClipboard", "WKeepAwake", "WPower", "WUnits", "WCalc", "WDraw", "WCounter", "WScore", "WPassword", "WQrCode", "WReminders", "WHabits", "WCalendar", "WShots", "WPhotos", "WUsage", "WRigdeck", "WClaude", "WSteam", "WEpic",
+        "WPeripherals", "WServers", "WMusic", "WWeather", "WWeatherNight", "WNetwork", "WNote", "WTodo", "WWater", "WCurrency", "WUptime", "WFeed", "WColorPick", "WTextGrab", "WSnippets", "WSearch", "WClipboard", "WKeepAwake", "WPower", "WUnits", "WCalc", "WDraw", "WCounter", "WScore", "WPassword", "WQrCode", "WReminders", "WHabits", "WCalendar", "WShots", "WPhotos", "WUsage", "WRigdeck", "WClaude", "WSteam", "WEpic", "WGitHub",
     ];
     static readonly string[] Hots = ["WClaudeHot"];
     static readonly string[] Borders = ["WBorder", "WRigdeckEdge", "WSteamEdge", "WEpicEdge"];

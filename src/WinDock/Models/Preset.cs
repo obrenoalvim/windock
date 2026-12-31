@@ -98,6 +98,7 @@ public sealed class WidgetSpec
     public const string Feed = "feed";
     public const string Search = "search";
     public const string Servers = "servers";
+    public const string GitHub = "github";
     public const string PomodoroSmart = "smart";
     public const string SquareSize = "square";
     public const string WideSize = "wide";
@@ -106,14 +107,14 @@ public sealed class WidgetSpec
 
     public static readonly string[] SingleSize = [Battery, Mic, Uninstall, Convert, Shelf, Cleanup, ColorPicker, Snippets, Clipboard, Units, Calc, Awake, Power, Password, QrCode, Reminders, Disk, Servers, Habits, Calendar, Shots, Usage, Draw, Counter, Score, Search, TextGrab];
 
-    public static readonly string[] Kinds = [Clock, WorldClock, Weather, Music, Claude, Pomodoro, Stopwatch, Timer, Interval, Countdown, Progress, Activity, Network, Battery, Peripherals, Mic, Note, Todo, Snippets, Clipboard, Water, Currency, Rigdeck, Steam, Epic, Gog, Ea, Ubisoft, BattleNet, Uninstall, Convert, Shelf, Cleanup, Cs2, ColorPicker, TextGrab, Units, Calc, Awake, Power, Password, QrCode, Reminders, Disk, Habits, Calendar, Shots, Photos, Usage, Draw, Counter, Score, Uptime, Feed, Search, Servers];
+    public static readonly string[] Kinds = [Clock, WorldClock, Weather, Music, Claude, Pomodoro, Stopwatch, Timer, Interval, Countdown, Progress, Activity, Network, Battery, Peripherals, Mic, Note, Todo, Snippets, Clipboard, Water, Currency, Rigdeck, Steam, Epic, Gog, Ea, Ubisoft, BattleNet, Uninstall, Convert, Shelf, Cleanup, Cs2, ColorPicker, TextGrab, Units, Calc, Awake, Power, Password, QrCode, Reminders, Disk, Habits, Calendar, Shots, Photos, Usage, Draw, Counter, Score, Uptime, Feed, Search, Servers, GitHub];
 
     public static readonly (string Key, string[] Kinds)[] Groups =
     [
         ("time", [Clock, WorldClock, Pomodoro, Stopwatch, Timer, Interval, Countdown, Progress, Calendar]),
         ("daily", [Weather, Music, Mic, Note, Todo, Snippets, Clipboard, Water, Currency, Reminders, Habits, Usage, Counter, Score, Feed]),
         ("system", [Activity, Network, Battery, Peripherals, Disk, Servers, Uptime, Power]),
-        ("tools", [Search, Claude, Rigdeck, Convert, Shelf, Cleanup, Uninstall, ColorPicker, TextGrab, Units, Calc, Draw, Awake, Password, QrCode, Shots, Photos]),
+        ("tools", [Search, Claude, Rigdeck, Convert, Shelf, Cleanup, Uninstall, ColorPicker, TextGrab, Units, Calc, Draw, Awake, Password, QrCode, Shots, Photos, GitHub]),
         ("games", [Steam, Epic, Gog, Ea, Ubisoft, BattleNet, Cs2])
     ];
 
