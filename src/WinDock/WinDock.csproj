@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
   </ItemGroup>
 
   <ItemGroup>

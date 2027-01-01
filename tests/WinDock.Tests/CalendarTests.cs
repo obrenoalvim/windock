@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using WinDock.Models;
 using WinDock.Services;
 using WinDock.ViewModels;
@@ -19,7 +21,18 @@ public class CalendarTests
     {
         var spec = new WidgetSpec { Kind = WidgetSpec.Calendar };
         spec.Set("holidays", holidays ? 1 : 0);
-        return new CalendarWidget("cal", spec);
+        return new CalendarWidget("cal", spec, _ => throw new InvalidOperationException());
+    }
+
+    const string Secret = "https://exemplo.test/SEGREDO/agenda.ics";
+
+    static CalendarWidget Linked(params AgendaEvent[] events)
+    {
+        var spec = new WidgetSpec { Kind = WidgetSpec.Calendar, Text = Secret };
+        spec.Set("holidays", 1);
+        var monitor = new AgendaMonitor(Secret, _ => Task.FromResult(new AgendaRead(events, 0, FeedFailure.None)));
+        monitor.Tick(new DateTime(2027, 1, 5, 9, 0, 0));
+        return new CalendarWidget("cal", spec, _ => monitor);
     }
 
     [Theory]
@@ -151,11 +164,146 @@ public class CalendarTests
     static List<string> PanelNames(CalendarWidget widget)
     {
         List<string> names = [];
-        OnPanel(widget, body => names = [.. Descendants(body).OfType<TextBlock>().Select(AutomationProperties.GetName).Where(n => n.Length > 0)]);
+        OnPanel(widget, body => names = [.. Descendants(body).OfType<Button>().Select(AutomationProperties.GetName).Where(n => n.Length > 0)]);
         return names;
     }
 
-    static void OnPanel(CalendarWidget widget, Action<FrameworkElement> check)
+    [Fact]
+    public void Panel_marks_event_and_holiday_days_lists_the_chosen_day_and_never_shows_the_address()
+    {
+        var widget = Linked(
+            new AgendaEvent("Dentista", new DateTime(2027, 1, 5, 14, 0, 0), new DateTime(2027, 1, 5, 15, 0, 0), false),
+            new AgendaEvent("", new DateTime(2027, 1, 5), new DateTime(2027, 1, 7), true),
+            new AgendaEvent("Virada", new DateTime(2027, 1, 1), new DateTime(2027, 1, 2), true));
+        var strings = new List<string>();
+        Loc.Instance.Set(Loc.Portuguese);
+        try
+        {
+            OnPanel(widget, body =>
+            {
+                var jan1 = Cell(body, new DateOnly(2027, 1, 1));
+                Assert.Single(Ellipses(jan1, filled: true));
+                Assert.Single(Ellipses(jan1, filled: false));
+
+                var jan5 = Cell(body, new DateOnly(2027, 1, 5));
+                Assert.Empty(Ellipses(jan5, filled: true));
+                Assert.Single(Ellipses(jan5, filled: false));
+                Assert.Contains(Loc.F("agendaCount", 2), AutomationProperties.GetName(jan5));
+
+                var texts = Texts(body);
+                Assert.Contains("14:00", texts);
+                Assert.Contains("Dentista", texts);
+                Assert.Contains(Loc.T("agendaAllDay"), texts);
+                Assert.Contains(Loc.T("agendaNoTitle"), texts);
+
+                Click(Cell(body, new DateOnly(2027, 1, 7)));
+                texts = Texts(body);
+                Assert.Contains(Loc.T("agendaNoEvents"), texts);
+                Assert.DoesNotContain("Dentista", texts);
+                Assert.True(IsOutlined(Cell(body, new DateOnly(2027, 1, 7))));
+                Assert.False(IsOutlined(Cell(body, new DateOnly(2027, 1, 5))));
+
+                Click(Cell(body, new DateOnly(2027, 1, 5)));
+                Assert.Contains("Dentista", Texts(body));
+
+                strings.AddRange(Texts(body));
+                strings.AddRange(Descendants(body).Select(AutomationProperties.GetName));
+                strings.AddRange(Descendants(body).OfType<TextBox>().Select(t => t.Text));
+            }, new DateOnly(2027, 1, 5));
+        }
+        finally { Loc.Instance.Set(Loc.English); }
+
+        Assert.All(strings, s => Assert.DoesNotContain("SEGREDO", s));
+    }
+
+    [Fact]
+    public void Open_panel_is_redrawn_right_after_linking_changing_and_disconnecting()
+    {
+        const string first = "https://exemplo.test/a.ics", second = "https://exemplo.test/b.ics";
+        var pending = new TaskCompletionSource<AgendaRead>();
+        var reads = 0;
+        var day = new DateTime(2027, 1, 5);
+        var loaded = new AgendaMonitor(first, _ => reads++ == 0
+            ? Task.FromResult(new AgendaRead([new AgendaEvent("Dentista", day.AddHours(14), day.AddHours(15), false)], 0, FeedFailure.None))
+            : pending.Task);
+        loaded.Tick(day);
+        var waiting = new AgendaMonitor(second, _ => pending.Task);
+        var spec = new WidgetSpec { Kind = WidgetSpec.Calendar };
+        spec.Set("holidays", 0);
+        var widget = new CalendarWidget("cal", spec, address => address == first ? loaded : waiting);
+        widget.Tick(day);
+
+        OnPanel(widget, body =>
+        {
+            AssertUnlinked(body);
+
+            Link(body, "agendaLink", first);
+            AssertLinked(body);
+            Assert.Contains("Dentista", Texts(body));
+            Assert.Single(Ellipses(Cell(body, new DateOnly(2027, 1, 5)), filled: false));
+
+            Link(body, "agendaChange", second);
+            AssertLinked(body);
+            Assert.Equal(Visibility.Visible, Block(body, Loc.T("agendaReading")).Visibility);
+            Assert.DoesNotContain("Dentista", Texts(body));
+            Assert.Empty(Ellipses(Cell(body, new DateOnly(2027, 1, 5)), filled: false));
+
+            Link(body, "agendaChange", first);
+            Assert.Contains("Dentista", Texts(body));
+            Assert.DoesNotContain(Loc.T("agendaReading"), Texts(body));
+
+            Click(Named(body, Loc.T("agendaOff")));
+            body.UpdateLayout();
+            AssertUnlinked(body);
+        }, new DateOnly(2027, 1, 5));
+    }
+
+    static Button Named(FrameworkElement body, string name) =>
+        Descendants(body).OfType<Button>().Single(b => AutomationProperties.GetName(b) == name);
+
+    static TextBlock Block(FrameworkElement body, string text) =>
+        Descendants(body).OfType<TextBlock>().Single(t => t.Text == text);
+
+    static void Link(FrameworkElement body, string button, string address)
+    {
+        Click(Named(body, Loc.T(button)));
+        body.UpdateLayout();
+        Descendants(body).OfType<TextBox>().Single().Text = address;
+        Click(Named(body, Loc.T("apply")));
+        body.UpdateLayout();
+    }
+
+    static void AssertLinked(FrameworkElement body)
+    {
+        Assert.Equal(Visibility.Collapsed, Named(body, Loc.T("agendaLink")).Visibility);
+        foreach (var key in new[] { "agendaRefresh", "agendaChange", "agendaOff" })
+            Assert.Equal(Visibility.Visible, Named(body, Loc.T(key)).Visibility);
+    }
+
+    static void AssertUnlinked(FrameworkElement body)
+    {
+        Assert.Equal(Visibility.Visible, Named(body, Loc.T("agendaLink")).Visibility);
+        foreach (var key in new[] { "agendaRefresh", "agendaChange", "agendaOff" })
+            Assert.Equal(Visibility.Collapsed, Named(body, Loc.T(key)).Visibility);
+        Assert.Empty(Ellipses(Cell(body, new DateOnly(2027, 1, 5)), filled: false));
+        Assert.DoesNotContain("Dentista", Texts(body));
+        Assert.DoesNotContain(Loc.T("agendaReading"), Texts(body));
+    }
+
+    static Button Cell(FrameworkElement body, DateOnly date) =>
+        Descendants(body).OfType<Button>().Single(b => b.Tag is DateOnly d && d == date);
+
+    static void Click(Button cell) => cell.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+    static bool IsOutlined(Button cell) => ((Border)cell.Content).BorderBrush is SolidColorBrush { Color.A: > 0 };
+
+    static List<Ellipse> Ellipses(Button cell, bool filled) =>
+        Descendants(cell).OfType<Ellipse>().Where(e => filled ? e.Fill is not null : e.Stroke is not null).ToList();
+
+    static List<string> Texts(FrameworkElement body) =>
+        Descendants(body).OfType<TextBlock>().Select(t => t.Text).ToList();
+
+    static void OnPanel(CalendarWidget widget, Action<FrameworkElement> check, DateOnly? start = null)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -165,7 +313,7 @@ public class CalendarTests
                 var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 if (app.Resources.MergedDictionaries.Count == 0)
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/WinDock;component/Themes/Theme.xaml") });
-                var panel = new CalendarPanel(widget, true, new DateOnly(2026, 12, 1));
+                var panel = new CalendarPanel(widget, true, start ?? new DateOnly(2026, 12, 1));
                 var body = (FrameworkElement)panel.Content;
                 body.Measure(new Size(400, 600));
                 body.Arrange(new Rect(0, 0, 400, 600));

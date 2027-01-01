@@ -171,7 +171,7 @@ public abstract partial class WidgetTile(string key, WidgetSpec spec) : DockTile
         WidgetSpec.QrCode => new QrWidget(key, spec),
         WidgetSpec.Reminders => new ReminderWidget(key, spec),
         WidgetSpec.Habits => new HabitWidget(key, spec),
-        WidgetSpec.Calendar => new CalendarWidget(key, spec),
+        WidgetSpec.Calendar => new CalendarWidget(key, spec, Agenda.For),
         WidgetSpec.Awake => new KeepAwakeWidget(key, spec, KeepAwake.Shared),
         WidgetSpec.Power => new PowerWidget(key, spec, Power.Shared),
         _ => new ClockWidget(key, spec)
@@ -3004,18 +3004,24 @@ public sealed partial class GitHubWidget : WidgetTile
     }
 }
 
-public sealed partial class CalendarWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
+public sealed partial class CalendarWidget(string key, WidgetSpec spec, Func<string, AgendaMonitor> monitors) : WidgetTile(key, spec)
 {
     DateOnly day;
+    AgendaMonitor? watched;
+    bool dirty;
 
     [ObservableProperty] string tip = "";
 
     public event Action? Changed;
 
     public override bool HasPanel => true;
-    public override DateTime Due(DateTime now) => now.Date.AddDays(1);
 
     public bool Holidays => Option("holidays") > 0;
+
+    public AgendaMonitor? Monitor => Agenda.Address(Spec.Text) is { } address ? monitors(address) : null;
+    public bool Linked => Monitor is not null;
+    public bool Ready => Monitor is { Loaded: true };
+    public string Status { get; private set; } = "";
 
     public IReadOnlyList<(DateOnly Date, string Key)> HolidaysIn(int year) => Holidays ? CalendarMath.Holidays(year) : [];
 
@@ -3024,18 +3030,104 @@ public sealed partial class CalendarWidget(string key, WidgetSpec spec) : Widget
     public (DateOnly Date, string Key)? NextHoliday(DateOnly today) =>
         HolidaysIn(today.Year).Concat(HolidaysIn(today.Year + 1)).Where(h => h.Date >= today).Cast<(DateOnly Date, string Key)?>().FirstOrDefault();
 
+    public IReadOnlyList<AgendaEvent> EventsOn(DateOnly date)
+    {
+        var from = date.ToDateTime(TimeOnly.MinValue);
+        var to = from.AddDays(1);
+        return (Monitor?.Events ?? []).Where(e => e.Start < to && (e.End > from || e.Start >= from))
+            .OrderByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
+    }
+
+    public static string TimeLabel(AgendaEvent e) =>
+        e.AllDay ? Loc.T("agendaAllDay") : WorldClockWidget.TimeText(e.Start, Loc.Instance.Language == Loc.Portuguese);
+
+    public static string Label(AgendaEvent e) => e.Title.Length > 0 ? e.Title : Loc.T("agendaNoTitle");
+
+    IEnumerable<AgendaEvent> Upcoming(DateTime now) => EventsOn(DateOnly.FromDateTime(now)).Where(e => !e.AllDay && e.End > now);
+
     protected override CompactFace Compact() =>
         new(day.Day.ToString(CultureInfo.InvariantCulture), day.ToString("MMM", Loc.Instance.Culture).Replace(".", ""), Tip: Tip);
+
+    public override DateTime Due(DateTime now)
+    {
+        var due = now.Date.AddDays(1);
+        if (Monitor is { } monitor && monitor.Due < due) due = monitor.Due;
+        foreach (var e in Upcoming(now)) if (e.End < due) due = e.End;
+        return due;
+    }
 
     public override void Tick(DateTime now)
     {
         var today = DateOnly.FromDateTime(now);
         var turned = today != day;
         day = today;
-        var date = day.ToString("D", Loc.Instance.Culture);
-        Tip = HolidayOn(day) is { } key ? $"{date} · {Loc.T(key)}" : date;
+        Watch()?.Tick(now);
+        Show(now);
+        if (!turned && !dirty) return;
+        dirty = false;
+        Changed?.Invoke();
+    }
+
+    public void SetAddress(string? address)
+    {
+        Spec.Text = address;
+        Save();
+        Tick(DateTime.Now);
+        Poke();
+    }
+
+    public void CheckNow()
+    {
+        if (Monitor is { } monitor && monitor.Refresh(DateTime.Now)) Poke();
+    }
+
+    public override void Dispose()
+    {
+        if (watched is not null) watched.Updated -= Heard;
+        watched = null;
+    }
+
+    protected override void OnApply() => Watch();
+
+    void Heard()
+    {
+        dirty = true;
+        Poke();
+    }
+
+    AgendaMonitor? Watch()
+    {
+        var monitor = Monitor;
+        if (monitor == watched) return monitor;
+        if (watched is not null) watched.Updated -= Heard;
+        if (monitor is not null) monitor.Updated += Heard;
+        dirty = true;
+        return watched = monitor;
+    }
+
+    void Show(DateTime now)
+    {
+        List<string> parts = [day.ToString("D", Loc.Instance.Culture)];
+        if (HolidayOn(day) is { } key) parts.Add(Loc.T(key));
+        if (Upcoming(now).FirstOrDefault() is { } next) parts.Add($"{TimeLabel(next)} {Label(next)}");
+        Tip = string.Join(" · ", parts);
+        Status = StatusText();
         RefreshFace();
-        if (turned) Changed?.Invoke();
+    }
+
+    string StatusText()
+    {
+        if (Monitor is not { } monitor) return "";
+        if (monitor.Failure is FeedFailure.Broken) return Loc.T("agendaBroken");
+        if (monitor.Failure is not FeedFailure.None)
+            return Loc.F("agendaFailed", monitor.Failure is FeedFailure.TooLarge ? Loc.T("agendaTooLarge") : FeedWidget.Reason(monitor.Failure));
+        if (!monitor.Loaded) return Loc.T("agendaReading");
+        return monitor.Skipped switch
+        {
+            0 => "",
+            1 => Loc.T("agendaSkippedOne"),
+            var skipped => Loc.F("agendaSkipped", skipped)
+        };
     }
 }
 

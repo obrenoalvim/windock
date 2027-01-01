@@ -115,14 +115,14 @@ public static class Feeds
         return root.Descendants().Where(e => e.Name.LocalName is "item" or "entry").Select(e => Item(e, source)).Where(item => item.Title.Length > 0).Take(Shown).ToList();
     }
 
-    public static async Task<MemoryStream?> Capture(Stream body, CancellationToken cancel = default)
+    public static async Task<MemoryStream?> Capture(Stream body, CancellationToken cancel = default, int max = MaxBytes)
     {
         var buffer = new MemoryStream();
         var chunk = new byte[16 * 1024];
         int read;
         while ((read = await body.ReadAsync(chunk, cancel)) > 0)
         {
-            if (buffer.Length + read > MaxBytes)
+            if (buffer.Length + read > max)
             {
                 buffer.Dispose();
                 return null;

@@ -82,7 +82,7 @@ Programs in the **Always pinned** card show in every environment, before the oth
 | Claude usage | The 5-hour session and 7-day week of your Claude plan | Panel with the reset times, the weekly pace, a refresh and the open Claude Code sessions with their state | Turns red at 90%; notifies at 80% and 95%; needs Claude Code signed in on the PC. Optional notice when a session waits for you or finishes (adds four hooks to the Claude Code `settings.json`; off in the same panel) |
 | Pomodoro | 25 min focus, 5 min break, 15 min every fourth | Start or pause | Counts the cycles done today; right-click to reset or pick the mode; notifies at the end. **Smart** mode waits until you stop typing or using the mouse for 8 seconds, shows the extra time and adds 25% of it to the break; **Classic** breaks when the time ends. The mode is set on the environment card or by right-click |
 | Stopwatch | Elapsed time | Start or pause | Right-click to mark a lap or reset; keeps the time after a restart |
-| Calendar | Today and the month | Open the month | Brazilian national holidays as an option; arrows or the wheel change the month |
+| Calendar | Today and the month, with a dot on the days with events | Open the month; click a day to see its events | Brazilian national holidays as an option; link to an iCal agenda (Google Calendar, Outlook); arrows or the wheel change the month |
 | Timer | Countdown with a ring | Start or pause | Scroll to set the minutes, which are remembered; notifies at the end, even in another environment or after a restart |
 | Interval training | Time left in the phase and the set | Panel to start, pause, skip or start over | Get ready, effort, rest and sets are yours; a sound at each change and a notice at the end |
 | News | How many headlines are new | Panel with up to 15 headlines from an RSS or Atom feed; click to open | One read every 10 minutes, only while the widget is on the dock |
@@ -213,6 +213,8 @@ Before the dock, WinDock swapped the pinned apps of the real Windows taskbar. Th
 **Does the Claude usage widget read my chats?** No. It reads only the two usage percentages and their reset times, from the same Anthropic endpoint Claude Code uses, with the sign-in Claude Code already keeps on this PC. WinDock asks every five minutes at most. Claude Code renews that sign-in only while it runs, so when it has expired (after the PC was off for the night) WinDock renews it the same way Claude Code does and saves the new one in the same file, so Claude Code keeps working. It sends the sign-in nowhere but Anthropic (api.anthropic.com and platform.claude.com).
 
 **What does the weather widget send?** Only the city you typed, to Open-Meteo (free, no account), and then its coordinates to get the forecast, every 10 minutes while the widget is on the dock (far below the free limit of 10,000 calls a day). With the city empty it asks Windows for the location, which works only if desktop apps may use it in the Windows privacy settings.
+
+**What does the calendar read?** Only the address you paste, to read the events every 15 minutes, and only while the widget is on the dock. The address stays on this PC, in the environment file, and is left out when the environment is exported.
 
 **Are environments virtual desktops?** No, they work on the desktop you are on. With **Windows follow the environment** on, the windows of other environments are hidden instead, and they return when you switch back. Windows that run as administrator (like Task Manager) cannot be hidden by a normal app and stay where they are.
 
