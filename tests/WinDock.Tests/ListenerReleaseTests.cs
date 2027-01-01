@@ -30,11 +30,13 @@ public class ListenerReleaseTests
         var dock = new DockViewModel(MainWithTimer(), new ShellGuard(), "monitor", tracker);
         var timer = dock.Tiles.OfType<TimerWidget>().Single();
         Assert.True(Listens(typeof(Audio), nameof(Audio.Changed), dock.System));
+        Assert.True(Listens(typeof(SiteIcons), nameof(SiteIcons.Saved), dock));
         Assert.True(Listens(typeof(TimerWidget).BaseType!, "Shared", timer));
 
         dock.Dispose();
 
         Assert.False(Listens(typeof(Audio), nameof(Audio.Changed), dock.System));
+        Assert.False(Listens(typeof(SiteIcons), nameof(SiteIcons.Saved), dock));
         Assert.False(Listens(typeof(TimerWidget).BaseType!, "Shared", timer));
     }
 

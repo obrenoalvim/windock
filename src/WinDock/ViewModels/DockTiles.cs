@@ -157,6 +157,7 @@ public sealed partial class AppTile : DockTile, IDisposable
         var opened = Pin is not null ? Launcher.Open(Pin)
             : (AppId is { } id && Launcher.OpenAppId(id)) || (Exe is { } exe && Launcher.OpenFile(exe));
         if (opened && !IsFolder) BeginLaunch();
+        if (opened && Pin is not null) SiteIcons.Request(Pin);
         return opened;
     }
 
