@@ -237,7 +237,7 @@ public abstract class Flyout : Window
         return brush;
     }
 
-    sealed class Scroller : ScrollViewer
+    protected sealed class Scroller : ScrollViewer
     {
         protected override void OnMouseWheel(MouseWheelEventArgs e)
         {
