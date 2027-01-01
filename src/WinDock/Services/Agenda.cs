@@ -116,7 +116,7 @@ public static class Agenda
     public static AgendaRead Parse(Stream ical, DateTime from, DateTime to, TimeZoneInfo local)
     {
         using var reader = new StreamReader(ical, Encoding.UTF8);
-        var calendar = Load(reader.ReadToEnd());
+        var calendar = Load(Prefilter(reader, from, to));
         var skipped = 0;
         List<CalendarEvent> usable = [];
         foreach (var entry in calendar.Events.Where(e => e.DtStart is not null))
@@ -138,6 +138,104 @@ public static class Agenda
             }
         }
         return new AgendaRead(events.OrderBy(e => e.Start.Date).ThenByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList(), skipped, FeedFailure.None);
+    }
+
+    static readonly HashSet<string> Kept = new(StringComparer.OrdinalIgnoreCase) { "UID", "DTSTAMP", "DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXRULE", "EXDATE", "RECURRENCE-ID", "STATUS", "SUMMARY", "SEQUENCE" };
+    static readonly StringComparer Ci = StringComparer.OrdinalIgnoreCase;
+
+    static string Prefilter(TextReader reader, DateTime from, DateTime to)
+    {
+        var output = new StringBuilder();
+        StringBuilder? vevent = null;
+        List<string> logical = [];
+        var nested = 0;
+        var recurring = false;
+        var duration = false;
+        string? start = null;
+        string? end = null;
+
+        void Add(StringBuilder text)
+        {
+            foreach (var line in logical) text.Append(line).Append("\r\n");
+        }
+
+        void Handle()
+        {
+            var text = string.Concat(logical[0], string.Concat(logical.Skip(1).Select(l => l[1..])));
+            var (name, value) = Split(text);
+            if (vevent is not { } buffer)
+            {
+                if (Ci.Equals(name, "BEGIN") && Ci.Equals(value, "VEVENT"))
+                {
+                    recurring = duration = false;
+                    start = end = null;
+                    vevent = new StringBuilder();
+                    Add(vevent);
+                }
+                else Add(output);
+                return;
+            }
+            if (nested > 0)
+            {
+                if (Ci.Equals(name, "BEGIN")) nested++;
+                else if (Ci.Equals(name, "END")) nested--;
+                return;
+            }
+            if (Ci.Equals(name, "BEGIN"))
+            {
+                nested = 1;
+                return;
+            }
+            if (Ci.Equals(name, "END") && Ci.Equals(value, "VEVENT"))
+            {
+                Add(buffer);
+                if (recurring || duration || !Outside(start, end, from, to)) output.Append(buffer);
+                vevent = null;
+                return;
+            }
+            if (!Kept.Contains(name)) return;
+            Add(buffer);
+            if (Ci.Equals(name, "RRULE") || Ci.Equals(name, "RDATE") || Ci.Equals(name, "RECURRENCE-ID")) recurring = true;
+            else if (Ci.Equals(name, "DURATION")) duration = true;
+            else if (Ci.Equals(name, "DTSTART")) start = text;
+            else if (Ci.Equals(name, "DTEND")) end = text;
+        }
+
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (logical.Count > 0 && line is [' ' or '\t', ..]) logical.Add(line);
+            else
+            {
+                if (logical.Count > 0) Handle();
+                logical = [line];
+            }
+        }
+        if (logical.Count > 0) Handle();
+        if (vevent is { } open) output.Append(open);
+        return output.ToString();
+    }
+
+    static (string Name, string Value) Split(string text)
+    {
+        var cut = text.IndexOfAny([';', ':']);
+        var colon = text.IndexOf(':');
+        return (cut < 0 ? text : text[..cut], colon < 0 ? "" : text[(colon + 1)..]);
+    }
+
+    static bool Outside(string? start, string? end, DateTime from, DateTime to)
+    {
+        if (start is null || !Day(start, out var first)) return false;
+        var last = first;
+        if (end is not null && !Day(end, out last)) return false;
+        return first > to.AddDays(2) || (first < from.AddDays(-2) && last < from.AddDays(-2));
+    }
+
+    static bool Day(string text, out DateTime day)
+    {
+        var colon = text.LastIndexOf(':');
+        var value = colon < 0 ? "" : text[(colon + 1)..];
+        return DateTime.TryParseExact(value.Length >= 8 ? value[..8] : "", "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out day);
     }
 
     static AgendaRead Failed(FeedFailure failure) => new(null, 0, failure);
