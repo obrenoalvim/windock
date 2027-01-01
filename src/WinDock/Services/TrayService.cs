@@ -38,7 +38,11 @@ public sealed class TrayService : IDisposable
 
         var shown = "";
         vm.Notice += text => icon.ShowBalloonTip(2500, "WinDock", shown = text, Forms.ToolTipIcon.None);
-        icon.BalloonTipClicked += (_, _) => { if (shown == Loc.T("powerWarn")) Power.Shared.Cancel(); };
+        icon.BalloonTipClicked += (_, _) =>
+        {
+            if (shown == Loc.T("powerWarn")) Power.Shared.Cancel();
+            else if (shown == ErrorLog.Notice) Launcher.Reveal(ErrorLog.FilePath);
+        };
     }
 
     void Rebuild()
@@ -88,6 +92,7 @@ public sealed class TrayService : IDisposable
         menu.Add(new Forms.ToolStripSeparator());
         menu.Add(Loc.T("welcomeTour"), null, (_, _) => welcome());
         menu.Add(Loc.T("reportProblem"), null, (_, _) => ProblemReport.Open(vm.Dock.ReplaceTaskbar));
+        if (ErrorLog.Exists) menu.Add(Loc.T("showErrorLog"), null, (_, _) => Launcher.Reveal(ErrorLog.FilePath));
         menu.Add(new Forms.ToolStripSeparator());
         menu.Add(Loc.T("trayExit"), null, (_, _) => Application.Current.Shutdown());
     }

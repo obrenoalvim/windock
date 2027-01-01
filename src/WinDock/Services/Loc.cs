@@ -171,6 +171,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["spokenOpen"] = ("open", "aberto"),
         ["spokenBadge"] = ("{0} notifications", "{0} notificações"),
         ["reportProblem"] = ("Report a problem", "Relatar um problema"),
+        ["showErrorLog"] = ("Show error log", "Mostrar log de erros"),
         ["perScreen"] = ("Each screen has its own dock", "Cada tela com seu próprio dock"),
         ["perScreenDesc"] = ("Each screen shows the windows open on it and can be on its own environment: scroll the wheel or right-click the dock of that screen.", "Cada tela mostra as janelas abertas nela e pode ficar em um ambiente próprio: gire a roda do mouse ou clique com o botão direito no dock daquela tela."),
         ["themeDark"] = ("Dark", "Escuro"),
@@ -1267,7 +1268,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["trayStartup"] = ("Start with Windows", "Iniciar com o Windows"),
         ["trayLanguage"] = ("Language", "Idioma"),
         ["trayExit"] = ("Exit", "Sair"),
-        ["crashNotice"] = ("Something went wrong and was saved to the log. To send it, right-click the WinDock icon near the clock and pick \"{0}\".", "Algo deu errado e ficou salvo no log. Para enviar, clique com o botão direito no ícone do WinDock perto do relógio e escolha \"{0}\"."),
+        ["crashNotice"] = ("Something went wrong and was saved to the log. Click here to see the file. To send it, right-click the WinDock icon near the clock and pick \"{0}\".", "Algo deu errado e ficou salvo no log. Clique aqui para ver o arquivo. Para enviar, clique com o botão direito no ícone do WinDock perto do relógio e escolha \"{0}\"."),
 
         ["pickerTitle"] = ("ADD PROGRAMS", "ADICIONAR PROGRAMAS"),
         ["pickerSub"] = ("Programs, Store apps and installed games.", "Programas, apps da Loja e jogos instalados."),
