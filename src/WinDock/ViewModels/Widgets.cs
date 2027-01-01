@@ -217,9 +217,10 @@ public sealed partial class ClockWidget(string key, WidgetSpec spec) : WidgetTil
 
 public sealed partial class WorldClockWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
 {
-    protected override CompactFace Compact() => new(Time, City, Tip: Tip);
+    protected override CompactFace Compact() => new(Hour, City, Tip: Tip);
 
     [ObservableProperty] string time = "";
+    [ObservableProperty] string hour = "";
     [ObservableProperty] string city = "";
     [ObservableProperty] string offset = "";
     [ObservableProperty] string tip = "";
@@ -231,6 +232,9 @@ public sealed partial class WorldClockWidget(string key, WidgetSpec spec) : Widg
         var days = (there.Date - local.Date).Days;
         return days > 0 ? "+1" : days < 0 ? "-1" : "";
     }
+
+    public static string TimeText(DateTime there, bool h24) =>
+        h24 ? there.ToString("HH:mm", CultureInfo.InvariantCulture) : there.ToString("h:mm tt", CultureInfo.InvariantCulture);
 
     public static string OffsetText(TimeSpan diff)
     {
@@ -251,10 +255,11 @@ public sealed partial class WorldClockWidget(string key, WidgetSpec spec) : Widg
         var culture = Loc.Instance.Culture;
         var day = there.ToString(pt ? "ddd, d MMM" : "ddd, MMM d", culture).Replace(".", "");
         var mark = DayMark(utc.ToLocalTime(), there);
-        Time = there.ToString(h24 ? "HH:mm" : "h:mm", culture);
+        Time = TimeText(there, h24);
+        Hour = h24 ? Time : there.ToString("h:mm", CultureInfo.InvariantCulture);
         City = Loc.T(entry.Key);
         Offset = OffsetText(zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc));
-        Tip = $"{City} · {(mark.Length > 0 ? $"{day} {mark}" : day)} · {Offset}";
+        Tip = $"{City} · {(h24 ? "" : $"{Time} · ")}{(mark.Length > 0 ? $"{day} {mark}" : day)} · {Offset}";
     }
 }
 
