@@ -503,16 +503,34 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:ClockWidget}">
-            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}">
+            <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Hint}">
                 <Viewbox>
                     <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WClock}">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding Time}" FontFamily="{StaticResource Display}" FontSize="16.5" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
-                            <TextBlock Text="{Binding Date}" Style="{StaticResource Caption}" FontSize="8" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="Digital" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.ColumnSpan="2">
+                                <TextBlock Text="{Binding Time}" FontFamily="{StaticResource Display}" FontSize="16.5" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding Date}" Style="{StaticResource Caption}" FontSize="8" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <v:ClockDial x:Name="Dial" Width="30" Height="30" Margin="8,0,4,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                         Time="{Binding Moment}" ShowSeconds="{Binding ShowSeconds}"
+                                         Ink="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"/>
+                            <TextBlock x:Name="Written" Grid.Column="1" Text="{Binding Date}" Style="{StaticResource Caption}" FontSize="8" VerticalAlignment="Center"
+                                       Margin="0,0,8,0" Visibility="Collapsed"/>
+                        </Grid>
                     </Border>
                 </Viewbox>
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Analog}" Value="True">
+                    <Setter TargetName="Digital" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Dial" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Written" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:PomodoroWidget}">
@@ -745,14 +763,35 @@
             <Grid Style="{StaticResource TileRoot}" Width="{DynamicResource WideSize}" ToolTip="{Binding Tip}">
                 <Viewbox>
                     <Border Style="{StaticResource WidgetFace}" Background="{DynamicResource WClock}">
-                        <StackPanel VerticalAlignment="Center" Margin="4,0">
-                            <TextBlock Text="{Binding Time}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
-                            <TextBlock Text="{Binding City}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
-                            <TextBlock Text="{Binding Offset}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
-                        </StackPanel>
+                        <Grid Margin="4,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="Digital" VerticalAlignment="Center" Grid.ColumnSpan="2">
+                                <TextBlock Text="{Binding Time}" FontFamily="{StaticResource Display}" FontSize="13" Foreground="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding City}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                                <TextBlock Text="{Binding Offset}" Style="{StaticResource Caption}" FontSize="7.5" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                            <v:ClockDial x:Name="Dial" Width="30" Height="30" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                         Time="{Binding Moment}"
+                                         Ink="{Binding (v:Surface.Brush), RelativeSource={RelativeSource Self}, Converter={StaticResource Ink}}"/>
+                            <StackPanel x:Name="Written" Grid.Column="1" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock Text="{Binding City}" Style="{StaticResource Caption}" FontSize="8" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding Offset}" Style="{StaticResource Caption}" FontSize="7.5" Margin="0,1,0,0"/>
+                                <TextBlock Text="{Binding Marker}" Style="{StaticResource Caption}" FontSize="7.5" Margin="0,1,0,0"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </Viewbox>
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Analog}" Value="True">
+                    <Setter TargetName="Digital" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Dial" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Written" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:ProgressWidget}">

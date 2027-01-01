@@ -193,10 +193,14 @@ public sealed partial class SearchWidget(string key, WidgetSpec spec) : WidgetTi
 
 public sealed partial class ClockWidget(string key, WidgetSpec spec) : WidgetTile(key, spec)
 {
-    protected override CompactFace Compact() => new(Time, DateTime.Now.ToString("ddd d", Loc.Instance.Culture).Replace(".", ""), Tip: Date);
+    protected override CompactFace Compact() => new(Time, DateTime.Now.ToString("ddd d", Loc.Instance.Culture).Replace(".", ""), Tip: Hint ?? Date);
 
     [ObservableProperty] string time = "";
     [ObservableProperty] string date = "";
+    [ObservableProperty] string? hint;
+    [ObservableProperty] bool analog;
+    [ObservableProperty] bool showSeconds;
+    [ObservableProperty] DateTime moment;
 
     bool Seconds => Option("seconds") > 0;
 
@@ -207,6 +211,10 @@ public sealed partial class ClockWidget(string key, WidgetSpec spec) : WidgetTil
         var h24 = Option("hours") switch { 1 => true, 2 => false, _ => pt };
         Time = now.ToString((h24 ? "HH:mm" : "h:mm") + (Seconds ? ":ss" : ""), culture);
         Date = now.ToString(pt ? "ddd, d MMM" : "ddd, MMM d", culture).Replace(".", "");
+        Analog = Option("face") > 0;
+        Hint = Analog ? $"{Time} · {Date}" : null;
+        ShowSeconds = Seconds;
+        Moment = now;
     }
 
     public override void Click(DateTime now) => ShellGuard.Notifications();
@@ -224,6 +232,9 @@ public sealed partial class WorldClockWidget(string key, WidgetSpec spec) : Widg
     [ObservableProperty] string city = "";
     [ObservableProperty] string offset = "";
     [ObservableProperty] string tip = "";
+    [ObservableProperty] string marker = "";
+    [ObservableProperty] bool analog;
+    [ObservableProperty] DateTime moment;
 
     public override DateTime Due(DateTime now) => NextMinute(now);
 
@@ -257,9 +268,12 @@ public sealed partial class WorldClockWidget(string key, WidgetSpec spec) : Widg
         var mark = DayMark(utc.ToLocalTime(), there);
         Time = TimeText(there, h24);
         Hour = h24 ? Time : there.ToString("h:mm", CultureInfo.InvariantCulture);
+        Analog = Option("face") > 0;
+        Moment = there;
+        Marker = h24 ? Time : there.ToString("tt", CultureInfo.InvariantCulture);
         City = Loc.T(entry.Key);
         Offset = OffsetText(zone.GetUtcOffset(utc) - TimeZoneInfo.Local.GetUtcOffset(utc));
-        Tip = $"{City} · {(h24 ? "" : $"{Time} · ")}{(mark.Length > 0 ? $"{day} {mark}" : day)} · {Offset}";
+        Tip = $"{City} · {(h24 && !Analog ? "" : $"{Time} · ")}{(mark.Length > 0 ? $"{day} {mark}" : day)} · {Offset}";
     }
 }
 

@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Error log: the tray menu has "Show error log", and clicking the error notice opens the file. The file keeps at most 1 MB in error.log, with the previous part in error.old.log.
 - Color picker: right-click the widget to copy one of the last 8 colors again, from Recent colors. The chosen color moves to the front of the list.
 - GitHub widget: shows how many pull requests and issues wait for you, with a panel that lists reviews requested, other people's pull requests on your repos and your failing checks; click one to open it. It runs the `gh` command with your own login and stores no token. It needs the GitHub CLI installed and signed in.
+- Clock and world clock: a new Face option, Digital or Analog, in each widget's settings. The analog face draws a clock with hands beside the date (clock) or the city, the difference and AM or PM, or the 24-hour time in small digits (world clock). The icon in the dock's side or small view and the tip keep the digits.
 
 ### Fixed
 - World clock: in the 12-hour format the time shows AM or PM, so you can tell if it is morning or night in that city. The 24-hour format does not change.

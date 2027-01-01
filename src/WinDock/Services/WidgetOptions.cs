@@ -11,6 +11,7 @@ public static class WidgetOptions
     static readonly double BrazilHolidays = RegionInfo.CurrentRegion.TwoLetterISORegionName == "BR" ? 1 : 0;
     static readonly string[] AutoChoices = ["optAuto", "opt24h", "opt12h"];
     static readonly string[] UnitChoices = ["optAuto", "optCelsius", "optFahrenheit"];
+    static readonly string[] FaceChoices = ["optDigital", "optAnalog"];
     static readonly string[] PhotoPeriods = ["photosEvery1", "photosEvery5", "photosEvery15", "photosEvery30", "photosEvery60"];
 
     public static readonly IReadOnlyList<WidgetOption> All =
@@ -28,9 +29,11 @@ public static class WidgetOptions
         new(WidgetSpec.Interval, "rest", 20, Intervals.MinRest, Intervals.MaxRest, "unitSec"),
         new(WidgetSpec.Interval, "sets", 8, Intervals.MinSets, Intervals.MaxSets, "unitSets"),
         new(WidgetSpec.Clock, "hours", 0, 0, 2, Choices: AutoChoices),
+        new(WidgetSpec.Clock, "face", 0, 0, 1, Choices: FaceChoices),
         new(WidgetSpec.Clock, "seconds", 0, 0, 1, Choices: OffOn),
         new(WidgetSpec.WorldClock, "city", 0, 0, WorldCities.Keys.Length - 1, Choices: WorldCities.Keys),
         new(WidgetSpec.WorldClock, "hours", 0, 0, 2, Choices: AutoChoices),
+        new(WidgetSpec.WorldClock, "face", 0, 0, 1, Choices: FaceChoices),
         new(WidgetSpec.Weather, "unit", 0, 0, 2, Choices: UnitChoices),
         new(WidgetSpec.Photos, Photos.PeriodKey, 2, 0, PhotoPeriods.Length - 1, Choices: PhotoPeriods),
         new(WidgetSpec.Claude, "warn1", 80, 1, 100, "unitPercent"),
