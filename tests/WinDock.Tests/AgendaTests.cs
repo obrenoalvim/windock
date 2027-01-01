@@ -169,4 +169,86 @@ public class AgendaTests
         Assert.Equal(2, monitor.Skipped);
         Assert.Equal(2, updates);
     }
+
+    [Fact]
+    public void Old_event_with_unknown_zone_leaves_before_being_read()
+    {
+        var read = Parse(Calendar(Entry("velho", "SUMMARY:Velho", "DTSTART;TZID=Meu Fuso:20160105T100000", "DTEND;TZID=Meu Fuso:20160105T110000"), Good));
+
+        Assert.Equal("Bom", Assert.Single(read.Events!).Title);
+        Assert.Equal(0, read.Skipped);
+    }
+
+    [Fact]
+    public void Weekly_series_from_2016_keeps_showing_in_the_window()
+    {
+        var read = Parse(Calendar(Entry("s", "SUMMARY:Aula", "DTSTART:20160104T100000Z", "DTEND:20160104T110000Z", "RRULE:FREQ=WEEKLY")));
+
+        Assert.Equal(new DateTime(2027, 1, 4, 10, 0, 0), read.Events![0].Start);
+        Assert.Equal(8, read.Events.Count);
+        Assert.Equal(0, read.Skipped);
+    }
+
+    [Fact]
+    public void Exceptions_bring_an_occurrence_into_the_window_and_take_another_out()
+    {
+        var read = Parse(Calendar(
+            Entry("s", "SUMMARY:Aula", "DTSTART:20160104T100000Z", "DTEND:20160104T110000Z", "RRULE:FREQ=WEEKLY"),
+            Entry("s", "SUMMARY:Aula movida", "RECURRENCE-ID:20270118T100000Z", "DTSTART:20270119T150000Z", "DTEND:20270119T160000Z"),
+            Entry("s", "SUMMARY:Aula adiada", "RECURRENCE-ID:20270125T100000Z", "DTSTART:20270315T100000Z", "DTEND:20270315T110000Z"),
+            Entry("s", "SUMMARY:Aula antiga", "RECURRENCE-ID:20160111T100000Z", "DTSTART:20270120T150000Z", "DTEND:20270120T160000Z")));
+
+        Assert.Equal(new[] { new DateTime(2027, 1, 4, 10, 0, 0), new(2027, 1, 11, 10, 0, 0), new(2027, 1, 19, 15, 0, 0), new(2027, 1, 20, 15, 0, 0), new(2027, 2, 1, 10, 0, 0), new(2027, 2, 8, 10, 0, 0), new(2027, 2, 15, 10, 0, 0), new(2027, 2, 22, 10, 0, 0) },
+            read.Events!.Select(e => e.Start));
+    }
+
+    [Fact]
+    public void Multi_day_event_that_began_months_before_the_window_appears()
+    {
+        var read = Parse(Calendar(Entry("v", "SUMMARY:Congresso", "DTSTART;VALUE=DATE:20261001", "DTEND;VALUE=DATE:20270105")));
+
+        Assert.Equal(new AgendaEvent("Congresso", new(2026, 10, 1), new(2027, 1, 5), true), Assert.Single(read.Events!));
+    }
+
+    [Fact]
+    public void Long_event_with_duration_that_began_before_the_window_appears()
+    {
+        var read = Parse(Calendar(Entry("l", "SUMMARY:Longo", "DTSTART:20261201T100000Z", "DURATION:P60D")));
+
+        Assert.Equal(new AgendaEvent("Longo", new(2026, 12, 1, 10, 0, 0), new(2027, 1, 30, 10, 0, 0), false), Assert.Single(read.Events!));
+    }
+
+    [Fact]
+    public void Alarm_duration_does_not_change_the_event_end()
+    {
+        var read = Parse(Calendar(Entry("a", "SUMMARY:Reunião", "DTSTART:20270110T100000Z", "DTEND:20270110T110000Z",
+            "BEGIN:VALARM", "TRIGGER:-PT15M", "DURATION:PT5H", "ACTION:DISPLAY", "END:VALARM")));
+
+        Assert.Equal(new AgendaEvent("Reunião", new(2027, 1, 10, 10, 0, 0), new(2027, 1, 10, 11, 0, 0), false), Assert.Single(read.Events!));
+    }
+
+    [Fact]
+    public void Folded_summary_stays_whole_and_folded_description_does_not_break_the_event()
+    {
+        var read = Parse(Calendar(
+            Entry("f", "SUMMARY:Reunião longa", "  de planejamento", "DTSTART:20270110T100000Z", "DTEND:20270110T110000Z"),
+            Entry("d", "SUMMARY:Pauta", "DTSTART:20270111T100000Z", "DTEND:20270111T110000Z", "DESCRIPTION:linha um", " DTSTART:19990101T000000Z")));
+
+        Assert.Equal(new[] { "Reunião longa de planejamento", "Pauta" }, read.Events!.Select(e => e.Title));
+        Assert.Equal(0, read.Skipped);
+    }
+
+    [Fact]
+    public void Five_thousand_old_events_do_not_weigh_on_memory()
+    {
+        var old = Enumerable.Range(0, 5000).Select(i => Entry($"antigo{i}", "SUMMARY:Antigo", "DTSTART:20160105T100000Z", "DTEND:20160105T110000Z", "DESCRIPTION:" + new string('a', 250)));
+        var bytes = Encoding.UTF8.GetBytes(Calendar(old.Append(Good).ToArray()));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var read = Agenda.Parse(new MemoryStream(bytes), From, To, Utc);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("Bom", Assert.Single(read.Events!).Title);
+        Assert.True(allocated < 60 * 1024 * 1024, $"alocou {allocated} bytes");
+    }
 }
