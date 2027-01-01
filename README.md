@@ -166,7 +166,7 @@ Widgets keep running when you switch environments, so a Pomodoro started at work
 | Drop files on an app | Open them with that app |
 | Drop files on a pinned folder | Move them there (copy with `Ctrl` or from another drive, `Shift` to force a move) |
 | Drop files or programs on the glass | Pin them to the current environment |
-| Drag a site from the browser to the dock | Pin the site to the current environment |
+| Drag a site from the browser to the dock | Pin the site to the current environment, with the site's icon |
 
 ## Environments
 
@@ -215,6 +215,8 @@ Before the dock, WinDock swapped the pinned apps of the real Windows taskbar. Th
 **What does the weather widget send?** Only the city you typed, to Open-Meteo (free, no account), and then its coordinates to get the forecast, every 10 minutes while the widget is on the dock (far below the free limit of 10,000 calls a day). With the city empty it asks Windows for the location, which works only if desktop apps may use it in the Windows privacy settings.
 
 **What does the calendar read?** Only the address you paste, to read the events every 15 minutes, and only while the widget is on the dock. The address stays on this PC, in the environment file, and is left out when the environment is exported.
+
+**What happens when I pin a site?** WinDock opens its page once to get the icon, straight from the site, with no third-party service and no cookies, and keeps it on this PC.
 
 **Are environments virtual desktops?** No, they work on the desktop you are on. With **Windows follow the environment** on, the windows of other environments are hidden instead, and they return when you switch back. Windows that run as administrator (like Task Manager) cannot be hidden by a normal app and stay where they are.
 

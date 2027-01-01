@@ -45,9 +45,13 @@ public static class IconFiles
             catch (Exception e) when (e is IOException or NotSupportedException or UriFormatException) { return null; }
         });
 
+    public static string? FromBitmap(string key, BitmapSource bitmap) => Ensure(key, () => bitmap);
+
+    public static string PathFor(string key) => Path.Combine(Dir, Sanitize(key) + ".ico");
+
     static string? Ensure(string key, Func<BitmapSource?> source)
     {
-        var path = Path.Combine(Dir, Sanitize(key) + ".ico");
+        var path = PathFor(key);
         if (File.Exists(path)) return path;
         if (source() is not { } bitmap) return null;
 

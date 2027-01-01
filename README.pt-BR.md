@@ -166,7 +166,7 @@ Os widgets continuam rodando quando você troca de ambiente, então um Pomodoro 
 | Soltar arquivos num app | Abre com aquele app |
 | Soltar arquivos numa pasta fixada | Move para ela (copia com `Ctrl` ou de outro disco, `Shift` força mover) |
 | Soltar arquivos ou programas no vidro | Fixa no ambiente atual |
-| Arrastar um site do navegador para a dock | Fixa o site no ambiente atual |
+| Arrastar um site do navegador para a dock | Fixa o site no ambiente atual, com o ícone do site |
 
 ## Ambientes
 
@@ -215,6 +215,8 @@ Antes do dock, o WinDock trocava os apps fixados na barra de tarefas de verdade.
 **O que o widget de clima envia?** Só a cidade que você digitou, para o Open-Meteo (grátis, sem conta), e depois as coordenadas dela para buscar a previsão, a cada 10 minutos enquanto o widget está no dock (bem abaixo do limite grátis de 10.000 chamadas por dia). Com a cidade vazia ele pede a localização ao Windows, o que só funciona se apps da área de trabalho puderem usá-la nas configurações de privacidade do Windows.
 
 **O que o calendário lê?** Só o endereço que você colar, para ler os eventos a cada 15 minutos, e só com o widget no dock. O endereço fica neste PC, no arquivo do ambiente, e não vai junto quando o ambiente é exportado.
+
+**O que acontece quando fixo um site?** O WinDock abre a página dele uma vez para pegar o ícone, direto no site, sem serviço de terceiros e sem cookies, e guarda no PC.
 
 **Ambientes são áreas de trabalho virtuais?** Não, eles funcionam na área de trabalho em que você está. Com **Janelas seguem o ambiente** ligado, as janelas dos outros ambientes ficam escondidas e voltam quando você volta. Janelas que rodam como administrador (como o Gerenciador de Tarefas) não podem ser escondidas por um app comum e ficam onde estão.
 

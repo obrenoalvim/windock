@@ -1791,6 +1791,7 @@ public partial class DockWindow : Window
             if (vm.Active is { } active)
             {
                 vm.Main.AddPrograms(active, [site]);
+                SiteIcons.Request(site);
                 e.Effects = DragDropEffects.Link;
             }
             return;

@@ -75,6 +75,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         MediaSessions.Shared.Changed += OnMedia;
         Cs2Gsi.Shared.Changed += OnCs2;
         Badges.Changed += Rebuild;
+        SiteIcons.Saved += OnSiteIcon;
         Badges.Start();
         if (owner && !main.Dock.Enabled) Badges.Paused = true;
         Microsoft.Win32.SystemEvents.SessionSwitch += OnSession;
@@ -307,6 +308,17 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     public void RefreshMic()
     {
         foreach (var mic in widgets.Values.OfType<MicWidget>()) mic.Refresh();
+    }
+
+    void OnSiteIcon(string appId)
+    {
+        var stale = cache.Where(p => p.Value is AppTile { Pin.AppId: var id } && id == appId).ToList();
+        foreach (var (key, tile) in stale)
+        {
+            cache.Remove(key);
+            (tile as IDisposable)?.Dispose();
+        }
+        if (stale.Count > 0) Rebuild();
     }
 
     bool cs2Shown;
@@ -886,6 +898,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         MediaSessions.Shared.Changed -= OnMedia;
         Cs2Gsi.Shared.Changed -= OnCs2;
         Badges.Changed -= Rebuild;
+        SiteIcons.Saved -= OnSiteIcon;
         Microsoft.Win32.SystemEvents.SessionSwitch -= OnSession;
         tracker.Changed -= Rebuild;
         tracker.Changed -= OnArrivals;

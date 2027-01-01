@@ -55,7 +55,8 @@ public static class ShellIcons
         if (pin.CustomIcon is { } own && File.Exists(own)) return ForPath(own, size);
         if (pin.IsRaw) return pin.AppId is { Length: > 0 } id ? ForAppId(id, size) : null;
         if (pin.ResolvedIcon is { } icon && File.Exists(icon)) return ForPath(icon, size);
-        if (pin.AppId?.StartsWith(SiteDrop.AppIdPrefix, StringComparison.Ordinal) == true) return null;
+        if (pin.AppId?.StartsWith(SiteDrop.AppIdPrefix, StringComparison.Ordinal) == true)
+            return SiteIcons.PathFor(pin.AppId) is var saved && File.Exists(saved) ? ForPath(saved, size) : null;
         if (pin.IsLauncher && pin.Args!.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase))
             return ForPath(pin.Args, size);
         return pin.ResolvedTarget is { } path ? ForPath(path, size) : null;
