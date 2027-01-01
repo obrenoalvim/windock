@@ -5,6 +5,7 @@ using WinDock.ViewModels;
 
 namespace WinDock.Tests;
 
+[Collection("Language")]
 public class WidgetTests
 {
     [Fact]
@@ -333,6 +334,56 @@ public class WidgetTests
         Assert.Equal("+4 h", WorldClockWidget.OffsetText(TimeSpan.FromHours(4)));
         Assert.Equal("-3 h", WorldClockWidget.OffsetText(TimeSpan.FromHours(-3)));
         Assert.Equal("+5:30 h", WorldClockWidget.OffsetText(new TimeSpan(5, 30, 0)));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pt")]
+    public void World_clock_time_says_am_or_pm_only_in_12_hour_mode(string language)
+    {
+        Loc.Instance.Set(language);
+        try
+        {
+            Assert.Equal("12:00 AM", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 0, 0, 0), false));
+            Assert.Equal("9:05 AM", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 9, 5, 0), false));
+            Assert.Equal("12:00 PM", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 12, 0, 0), false));
+            Assert.Equal("9:05 PM", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 21, 5, 0), false));
+            Assert.Equal("00:00", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 0, 0, 0), true));
+            Assert.Equal("09:05", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 9, 5, 0), true));
+            Assert.Equal("12:00", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 12, 0, 0), true));
+            Assert.Equal("21:05", WorldClockWidget.TimeText(new DateTime(2026, 10, 12, 21, 5, 0), true));
+        }
+        finally { Loc.Instance.Set(Loc.English); }
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pt")]
+    public void World_clock_shows_am_or_pm_in_the_time_and_tip_only_in_12_hour_mode(string language)
+    {
+        Loc.Instance.Set(language);
+        try
+        {
+            var spec = new WidgetSpec { Kind = WidgetSpec.WorldClock };
+            spec.Set("city", 10);
+            var utc = new DateTime(2026, 10, 12, 12, 5, 0, DateTimeKind.Utc);
+
+            spec.Set("hours", 2);
+            var twelve = new WorldClockWidget("w", spec);
+            twelve.Tick(utc);
+            Assert.Equal("9:05 PM", twelve.Time);
+            Assert.Equal("9:05", twelve.Hour);
+            Assert.StartsWith(twelve.City + " · 9:05 PM · ", twelve.Tip);
+
+            spec.Set("hours", 1);
+            var twentyFour = new WorldClockWidget("w", spec);
+            twentyFour.Tick(utc);
+            Assert.Equal("21:05", twentyFour.Time);
+            Assert.Equal("21:05", twentyFour.Hour);
+            Assert.DoesNotContain("PM", twentyFour.Tip);
+            Assert.DoesNotContain("AM", twentyFour.Tip);
+        }
+        finally { Loc.Instance.Set(Loc.English); }
     }
 
     [Fact]

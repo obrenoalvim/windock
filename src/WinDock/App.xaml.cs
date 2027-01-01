@@ -159,18 +159,10 @@ public partial class App : System.Windows.Application
         e.Handled = true;
         if (crashNoticed) return;
         crashNoticed = true;
-        main?.Notify(Loc.F("crashNotice", Loc.T("reportProblem")));
+        main?.Notify(ErrorLog.Notice);
     }
 
-    public static void Log(Exception error)
-    {
-        try
-        {
-            Directory.CreateDirectory(Settings.Dir);
-            File.AppendAllText(Path.Combine(Settings.Dir, "error.log"), $"{DateTime.Now:O}  {error}{Environment.NewLine}{Environment.NewLine}");
-        }
-        catch (Exception log) when (log is IOException or UnauthorizedAccessException) { }
-    }
+    public static void Log(Exception error) => ErrorLog.Write(error);
 
     protected override void OnExit(ExitEventArgs e)
     {
